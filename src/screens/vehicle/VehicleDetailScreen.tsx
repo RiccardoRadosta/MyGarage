@@ -56,6 +56,7 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
     canChangePrimaryVehicle,
     canExportPdf,
     refreshPlan,
+    openPremiumModal,
   } = useApp();
   const colors = useAppColors();
   const styles = createStyles(colors);
@@ -71,18 +72,7 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
     if (!vehicle || vehicle.isPrimary || isSettingPrimary || isSettingPrimaryLocal) return;
 
     if (!canChangePrimaryVehicle) {
-      setDialog({
-        tone: 'info',
-        title: 'Funzionalità Premium',
-        message:
-          'Nel piano Free il veicolo principale non può essere modificato. Passa a Premium per gestire veicoli multipli e cambiare il veicolo principale in qualsiasi momento.',
-        confirmLabel: 'Scopri Premium',
-        cancelLabel: 'Chiudi',
-        onConfirm: () => {
-          setDialog(null);
-          navigateToPremium(navigation);
-        },
-      });
+      openPremiumModal();
       return;
     }
 
@@ -226,18 +216,7 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
     if (isExporting || !vehicle) return;
 
     if (!canExportPdf) {
-      setDialog({
-        tone: 'info',
-        title: 'Funzionalità Premium',
-        message:
-          'L’esportazione dello storico del veicolo in formato PDF è riservata agli utenti Premium. Passa a Premium per scaricare e stampare report completi.',
-        confirmLabel: 'Scopri Premium',
-        cancelLabel: 'Chiudi',
-        onConfirm: () => {
-          setDialog(null);
-          navigateToPremium(navigation);
-        },
-      });
+      openPremiumModal();
       return;
     }
 
@@ -294,18 +273,7 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
 
   const handleDeleteVehicle = () => {
     if (!canDeleteVehicle) {
-      setDialog({
-        tone: 'info',
-        title: 'Funzionalità Premium',
-        message:
-          'Nel piano Free non è consentita l’eliminazione dei veicoli. Passa a Premium per gestire ed eliminare i tuoi veicoli liberamente.',
-        confirmLabel: 'Scopri Premium',
-        cancelLabel: 'Chiudi',
-        onConfirm: () => {
-          setDialog(null);
-          navigateToPremium(navigation);
-        },
-      });
+      openPremiumModal();
       return;
     }
     setDialog({
@@ -647,8 +615,8 @@ const createStyles = (colors: AppColors) =>
     },
     heroPrimaryBadgeCorner: {
       position: 'absolute',
-      bottom: -3,
-      right: -3,
+      top: -3,
+      left: -3,
       width: 20,
       height: 20,
       borderRadius: 10,

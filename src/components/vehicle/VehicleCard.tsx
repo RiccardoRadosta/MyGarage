@@ -144,8 +144,8 @@ const createStyles = (colors: AppColors) =>
     },
     primaryBadgeCorner: {
       position: 'absolute',
-      bottom: -3,
-      right: -3,
+      top: -3,
+      left: -3,
       width: 18,
       height: 18,
       borderRadius: 9,

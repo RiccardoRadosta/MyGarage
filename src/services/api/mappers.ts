@@ -64,6 +64,7 @@ export const fromApiUserPlan = (plan: ApiUserPlan): UserPlan => ({
   isPermanent: Boolean(plan.isPermanent),
   primaryVehicleId: plan.primaryVehicleId,
   requiresPrimarySelection: Boolean(plan.requiresPrimarySelection),
+  obfuscatedAccountId: plan.obfuscatedAccountId ?? null,
 });
 
 export const fromApiMaintenance = (record: ApiMaintenance): MaintenanceRecord => ({

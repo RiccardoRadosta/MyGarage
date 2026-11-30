@@ -1,7 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState } from 'react-native';
 import { MaintenanceRecord, SubscriptionTier, User, UserPlan, Vehicle } from '../types';
-import { ApiCostsSummary } from '../services/api/contracts';
+import { ApiCostsSummary, ApiUserPlan } from '../services/api/contracts';
 import { ApiError, apiClient } from '../services/api/ApiClient';
 import { authApi, costsApi, maintenancesApi, usersApi, vehiclesApi } from '../services/api/api';
 import { fromApiMaintenance, fromApiUser, fromApiUserPlan, fromApiVehicle, toApiMaintenancePayload } from '../services/api/mappers';
@@ -30,6 +29,7 @@ const INITIAL_PLAN: UserPlan = {
   isPermanent: false,
   primaryVehicleId: 'v-1',
   requiresPrimarySelection: false,
+  obfuscatedAccountId: null,
 };
 
 const INITIAL_RECORDS: MaintenanceRecord[] = [
@@ -60,7 +60,7 @@ type AppContextType = {
   canExportPdf: boolean;
   setPrimaryVehicle: (vehicleId: string) => Promise<void>;
   isSettingPrimary: boolean;
-  refreshPlan: () => Promise<void>;
+  refreshPlan: (options?: { allowDowngrade?: boolean }) => Promise<void>;
   login: (email: string, password: string) => Promise<boolean>;
   loginWithGoogle: (idToken: string) => Promise<boolean>;
   register: (name: string, email: string, password: string, confirmPassword: string) => Promise<boolean>;
@@ -75,6 +75,11 @@ type AppContextType = {
   setMaintenanceAttachmentState: (maintenanceId: string, hasAttachment: boolean) => void;
   welcomePending: boolean;
   dismissWelcome: () => void;
+  getActiveSessionKey: () => string | null;
+  updatePlanFromVerification: (verifiedPlan: ApiUserPlan, sessionKey: string) => boolean;
+  isPremiumModalVisible: boolean;
+  openPremiumModal: () => void;
+  closePremiumModal: () => void;
 };
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -89,16 +94,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [plan, setPlan] = useState<UserPlan | null>(apiClient.isConfigured ? null : INITIAL_PLAN);
   const [isSettingPrimary, setIsSettingPrimary] = useState(false);
   const [welcomePending, setWelcomePending] = useState(false);
+  const [isPremiumModalVisible, setIsPremiumModalVisible] = useState(false);
+
+  const openPremiumModal = useCallback(() => {
+    setIsPremiumModalVisible(true);
+  }, []);
+
+  const closePremiumModal = useCallback(() => {
+    setIsPremiumModalVisible(false);
+  }, []);
 
   // Identificativo univoco della sessione attiva per proteggere gli aggiornamenti asincroni da logout e cambi account
   const activeSessionKeyRef = useRef<string | null>(null);
 
+  // Numero di sequenza per ordinamento temporale e protezione dalle race condition sugli aggiornamenti del piano
+  const planSequenceRef = useRef<number>(0);
+
   const startSession = useCallback((userId: string) => {
     activeSessionKeyRef.current = `${userId}_${Date.now()}_${Math.random()}`;
+    planSequenceRef.current = 0;
   }, []);
 
   const endSession = useCallback(() => {
     activeSessionKeyRef.current = null;
+    planSequenceRef.current = 0;
   }, []);
 
   const dismissWelcome = useCallback(() => {
@@ -145,7 +164,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setVehicles(data.vehicles);
     setMaintenanceRecords(data.maintenanceRecords);
     setCostSummary(data.costSummary);
-    setPlan(data.plan);
+    setPlan((currentPlan) => {
+      // Se una verifica Billing o un aggiornamento successivo ha già valorizzato il piano, non sovrascrivere
+      if (planSequenceRef.current > 0) {
+        return currentPlan;
+      }
+      return data.plan;
+    });
   };
 
   useEffect(() => {
@@ -359,25 +384,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         try {
           const remotePlan = await usersApi.plan();
           if (activeSessionKeyRef.current !== requestSessionKey) return;
-          setPlan(fromApiUserPlan(remotePlan));
+          const mapped = fromApiUserPlan(remotePlan);
+          setPlan((current) => {
+            if (current?.isPremium && !mapped.isPremium) {
+              return { ...current, primaryVehicleId: vehicleId, requiresPrimarySelection: false };
+            }
+            return mapped;
+          });
         } catch {
           if (activeSessionKeyRef.current !== requestSessionKey) return;
           setPlan((current) =>
             current
               ? { ...current, primaryVehicleId: vehicleId, requiresPrimarySelection: false }
-              : {
-                  tier: 'FREE',
-                  isPremium: false,
-                  origin: 'FREE_TIER',
-                  grantType: null,
-                  subscriptionStatus: null,
-                  productId: null,
-                  expiresAt: null,
-                  autoRenewing: false,
-                  isPermanent: false,
-                  primaryVehicleId: vehicleId,
-                  requiresPrimarySelection: false,
-                },
+              : null,
           );
         }
         return;
@@ -397,18 +416,47 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const refreshPlan = useCallback(async () => {
+  const refreshPlan = useCallback(async (options?: { allowDowngrade?: boolean }) => {
     if (!apiClient.isConfigured) return;
     const requestSessionKey = activeSessionKeyRef.current;
     if (!requestSessionKey) return;
 
+    // Assegna e incrementa il contatore di sequenza all'avvio della richiesta GET
+    const requestSeq = ++planSequenceRef.current;
+
     try {
       const remotePlan = await usersApi.plan();
-      if (activeSessionKeyRef.current !== requestSessionKey) {
+      // Se la sessione è cambiata O se è intervenuto un aggiornamento più recente (es. verifica Billing), scarta la risposta
+      if (activeSessionKeyRef.current !== requestSessionKey || planSequenceRef.current !== requestSeq) {
         return;
       }
       const mapped = fromApiUserPlan(remotePlan);
-      setPlan(mapped);
+      setPlan((current) => {
+        // Se la sessione è cambiata O se è intervenuto un aggiornamento più recente (es. verifica Billing), scarta la risposta
+        if (activeSessionKeyRef.current !== requestSessionKey || planSequenceRef.current !== requestSeq) {
+          return current;
+        }
+
+        // Se il piano in memoria è un grant permanente (DEVELOPER, TESTER, COLLABORATOR), non declassare mai a Free da una GET
+        const isPermanentGrant = Boolean(
+          current && (current.isPermanent || current.origin === 'GRANT' || current.grantType != null),
+        );
+        if (isPermanentGrant && !mapped.isPremium) {
+          return current;
+        }
+
+        // Protezione contro GET obsoleta: una risposta GET del database locale che riporta Free
+        // non deve sovrascrivere un piano Premium già verificato e attivo in memoria, a meno che il downgrade
+        // non sia stato esplicitamente autorizzato (allowDowngrade: true, es. quando Google Play ha confermato EMPTY ed expiresAt è superato).
+        if (current?.isPremium && !mapped.isPremium && !options?.allowDowngrade) {
+          return {
+            ...current,
+            primaryVehicleId: mapped.primaryVehicleId ?? current.primaryVehicleId,
+          };
+        }
+
+        return mapped;
+      });
       if (mapped.primaryVehicleId) {
         setVehicles((current) =>
           current.map((v) => ({
@@ -419,22 +467,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     } catch (error) {
       console.warn('Failed to refresh plan:', error);
+      throw error;
     }
   }, []);
 
-  useEffect(() => {
-    if (!apiClient.isConfigured) return undefined;
+  const getActiveSessionKey = useCallback(() => {
+    return activeSessionKeyRef.current;
+  }, []);
 
-    const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active' && isAuthenticated) {
-        void refreshPlan();
+  const updatePlanFromVerification = useCallback((verifiedPlan: ApiUserPlan, sessionKey: string): boolean => {
+    if (!activeSessionKeyRef.current || activeSessionKeyRef.current !== sessionKey) {
+      console.warn('[AppContext] updatePlanFromVerification rejected: session mismatch or inactive', {
+        active: activeSessionKeyRef.current,
+        provided: sessionKey,
+      });
+      return false;
+    }
+
+    // Incrementa la sequenza: la verifica crittografica Google Play è autoritativa e invalida qualsiasi GET precedente o concorrente
+    planSequenceRef.current += 1;
+
+    const mapped = fromApiUserPlan(verifiedPlan);
+    setPlan((current) => {
+      // Protezione grant permanente: mai declassare DEVELOPER, TESTER o COLLABORATOR
+      const isPermanentGrant = Boolean(
+        current && (current.isPermanent || current.origin === 'GRANT' || current.grantType != null),
+      );
+      if (isPermanentGrant && !mapped.isPremium) {
+        return current;
       }
+      return mapped;
     });
+    if (mapped.primaryVehicleId) {
+      setVehicles((current) =>
+        current.map((v) => ({
+          ...v,
+          isPrimary: v.id === mapped.primaryVehicleId,
+        })),
+      );
+    }
+    return true;
+  }, []);
 
-    return () => {
-      subscription.remove();
-    };
-  }, [isAuthenticated, refreshPlan]);
+  // NOTA: La sincronizzazione al ritorno in foreground è gestita interamente da
+  // useBilling (syncActivePurchasesSilently) per evitare chiamate concorrenti
+  // e disallineamenti con il database locale prima della verifica con Google Play.
 
   const requiresPrimarySelection = Boolean(plan?.requiresPrimarySelection);
   const isPremium = Boolean(plan?.isPremium);
@@ -589,6 +666,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setMaintenanceAttachmentState,
       welcomePending,
       dismissWelcome,
+      getActiveSessionKey,
+      updatePlanFromVerification,
+      isPremiumModalVisible,
+      openPremiumModal,
+      closePremiumModal,
     }),
     [
       user,
@@ -610,9 +692,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       canExportPdf,
       isSettingPrimary,
       refreshPlan,
+      getActiveSessionKey,
+      updatePlanFromVerification,
       setMaintenanceAttachmentState,
       welcomePending,
       dismissWelcome,
+      isPremiumModalVisible,
+      openPremiumModal,
+      closePremiumModal,
     ],
   );
 

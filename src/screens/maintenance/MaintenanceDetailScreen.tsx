@@ -65,7 +65,7 @@ const getMaintenanceIcon = (type: string) => {
 
 export const MaintenanceDetailScreen: React.FC<Props> = ({ navigation, route }) => {
   const { maintenanceId } = route.params ?? {};
-  const { maintenanceRecords, deleteMaintenance, vehicles, canWriteMaintenanceForVehicle, requiresPrimarySelection, refreshPlan } = useApp();
+  const { maintenanceRecords, deleteMaintenance, vehicles, canWriteMaintenanceForVehicle, requiresPrimarySelection, refreshPlan, openPremiumModal } = useApp();
   const colors = useAppColors();
   const styles = createStyles(colors);
   const [dialog, setDialog] = useState<AppDialogOptions | null>(null);
@@ -123,7 +123,7 @@ export const MaintenanceDetailScreen: React.FC<Props> = ({ navigation, route }) 
           cancelLabel: 'Chiudi',
           onConfirm: () => {
             setDialog(null);
-            navigateToPremium(navigation);
+            openPremiumModal();
           },
         });
         return;

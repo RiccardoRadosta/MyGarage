@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
@@ -10,11 +10,25 @@ import {
   useFonts,
 } from '@expo-google-fonts/manrope';
 import { MD3DarkTheme, MD3LightTheme, PaperProvider } from 'react-native-paper';
-import { AppProvider } from './src/store/AppContext';
+import { AppProvider, useApp } from './src/store/AppContext';
+import { BillingProvider } from './src/hooks/useBilling';
+import { PremiumModal } from './src/components/common/PremiumModal';
+import { registerPremiumModalOpener } from './src/utils/navigationUtils';
 import { AppNavigator } from './src/navigation/AppNavigator';
 import { getAppColors } from './src/theme/theme';
 import { ThemeProvider, useThemePreference } from './src/theme/ThemeContext';
 import { LoadingScreen } from './src/components/common/LoadingScreen';
+
+const PremiumModalHost: React.FC = () => {
+  const { isPremiumModalVisible, closePremiumModal, openPremiumModal } = useApp();
+
+  useEffect(() => {
+    registerPremiumModalOpener(openPremiumModal);
+    return () => registerPremiumModalOpener(null);
+  }, [openPremiumModal]);
+
+  return <PremiumModal visible={isPremiumModalVisible} onClose={closePremiumModal} />;
+};
 
 const ThemedApp = () => {
   const { isDarkMode } = useThemePreference();
@@ -45,8 +59,11 @@ const ThemedApp = () => {
   return (
     <PaperProvider theme={paperTheme}>
       <AppProvider>
-        <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-        <AppNavigator />
+        <BillingProvider>
+          <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+          <AppNavigator />
+          <PremiumModalHost />
+        </BillingProvider>
       </AppProvider>
     </PaperProvider>
   );

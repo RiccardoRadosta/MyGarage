@@ -31,22 +31,31 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     canChangePrimaryVehicle,
     isPremium,
     refreshPlan,
+    openPremiumModal,
   } = useApp();
   const colors = useAppColors();
   const styles = createStyles(colors);
   const [primaryErrorDialog, setPrimaryErrorDialog] = useState<string | null>(null);
-  const [upgradeDialog, setUpgradeDialog] = useState<{ visible: boolean; title: string; message: string }>({
-    visible: false,
-    title: '',
-    message: '',
-  });
 
-  const totalSpent = costSummary?.totalSpent ?? maintenanceRecords.reduce((sum, record) => sum + record.cost, 0);
-  const recentRecords = getRecentMaintenanceRecords(maintenanceRecords).slice(0, 3);
-
-  const displayVehicles = useMemo(() => {
-    return [...vehicles].sort((a, b) => (b.isPrimary ? 1 : 0) - (a.isPrimary ? 1 : 0)).slice(0, 2);
+  // La Home mostra sempre ed esclusivamente il singolo veicolo principale
+  const primaryVehicle = useMemo(() => {
+    if (vehicles.length === 0) return null;
+    return vehicles.find((v) => v.isPrimary) || vehicles[0];
   }, [vehicles]);
+
+  // Manutenzioni e spese associate esclusivamente all'unico veicolo principale visibile in Home
+  const primaryVehicleRecords = useMemo(() => {
+    if (!primaryVehicle) return [];
+    return maintenanceRecords.filter((record) => record.vehicleId === primaryVehicle.id);
+  }, [maintenanceRecords, primaryVehicle]);
+
+  const totalSpent = useMemo(() => {
+    return primaryVehicleRecords.reduce((sum, record) => sum + record.cost, 0);
+  }, [primaryVehicleRecords]);
+
+  const recentRecords = useMemo(() => {
+    return getRecentMaintenanceRecords(primaryVehicleRecords).slice(0, 3);
+  }, [primaryVehicleRecords]);
 
   const handleAddVehiclePress = () => {
     if (requiresPrimarySelection) {
@@ -54,12 +63,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       return;
     }
     if (!canAddVehicle) {
-      setUpgradeDialog({
-        visible: true,
-        title: 'Limite Piano Free',
-        message:
-          'Il piano Free consente di gestire un solo veicolo. Per aggiungere altri veicoli al tuo garage, passa a un piano Premium.',
-      });
+      openPremiumModal();
       return;
     }
     navigation.navigate('VehicleForm', { mode: 'create' });
@@ -69,12 +73,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     if (vehicle.isPrimary) return;
 
     if (!canChangePrimaryVehicle) {
-      setUpgradeDialog({
-        visible: true,
-        title: 'Funzionalità Premium',
-        message:
-          'Nel piano Free il veicolo principale non può essere modificato. Passa a Premium per gestire veicoli multipli e cambiare veicolo principale in ogni momento.',
-      });
+      openPremiumModal();
       return;
     }
 
@@ -121,15 +120,10 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         </View>
       </View>
 
-      {/* Sezione veicoli principali */}
+      {/* Sezione veicolo principale */}
       <View style={styles.sectionHeaderRow}>
         <View style={styles.sectionTitleBlock}>
-          <Text style={styles.sectionTitle}>Veicoli principali</Text>
-          {vehicles.length > 0 ? (
-            <View style={styles.countBadge}>
-              <Text style={styles.countBadgeText}>{vehicles.length}</Text>
-            </View>
-          ) : null}
+          <Text style={styles.sectionTitle}>Veicolo principale</Text>
         </View>
         <ActionButton
           title="Aggiungi"
@@ -140,7 +134,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         />
       </View>
 
-      {vehicles.length === 0 ? (
+      {!primaryVehicle ? (
         <View style={styles.emptyState}>
           <View style={styles.emptyIconWrap}>
             <CarFront size={30} color={colors.primary} strokeWidth={1.8} />
@@ -157,15 +151,12 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         </View>
       ) : (
         <View style={styles.vehiclesList}>
-          {displayVehicles.map((vehicle) => (
-            <VehicleCard
-              key={vehicle.id}
-              vehicle={vehicle}
-              records={maintenanceRecords}
-              onPress={() => navigation.navigate('VehicleDetail', { vehicleId: vehicle.id })}
-              onSetPrimary={handleSetPrimary}
-            />
-          ))}
+          <VehicleCard
+            vehicle={primaryVehicle}
+            records={primaryVehicleRecords}
+            onPress={() => navigation.navigate('VehicleDetail', { vehicleId: primaryVehicle.id })}
+            onSetPrimary={handleSetPrimary}
+          />
         </View>
       )}
 
@@ -233,21 +224,6 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         message={primaryErrorDialog ?? ''}
         tone="danger"
         onDismiss={() => setPrimaryErrorDialog(null)}
-      />
-
-      {/* Upgrade / Info Dialog */}
-      <AppDialog
-        visible={upgradeDialog.visible}
-        title={upgradeDialog.title}
-        message={upgradeDialog.message}
-        confirmLabel="Scopri Premium"
-        cancelLabel="Chiudi"
-        tone="info"
-        onConfirm={() => {
-          setUpgradeDialog((prev) => ({ ...prev, visible: false }));
-          navigateToPremium(navigation);
-        }}
-        onDismiss={() => setUpgradeDialog((prev) => ({ ...prev, visible: false }))}
       />
     </ScreenShell>
   );

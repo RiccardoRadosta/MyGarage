@@ -17,7 +17,13 @@ import { navigateToPremium } from '../../utils/navigationUtils';
 type Props = NativeStackScreenProps<any>;
 
 export const MaintenanceActivityScreen: React.FC<Props> = ({ navigation }) => {
-  const { vehicles, maintenanceRecords, requiresPrimarySelection, canWriteMaintenanceForVehicle } = useApp();
+  const {
+    vehicles,
+    maintenanceRecords,
+    requiresPrimarySelection,
+    canWriteMaintenanceForVehicle,
+    openPremiumModal,
+  } = useApp();
   const colors = useAppColors();
   const styles = createStyles(colors);
   const records = getRecentMaintenanceRecords(maintenanceRecords);
@@ -197,7 +203,7 @@ export const MaintenanceActivityScreen: React.FC<Props> = ({ navigation }) => {
         tone="info"
         onConfirm={() => {
           setUpgradeDialog(false);
-          navigateToPremium(navigation);
+          openPremiumModal();
         }}
         onDismiss={() => setUpgradeDialog(false)}
       />

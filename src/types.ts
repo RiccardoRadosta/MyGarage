@@ -42,7 +42,10 @@ export type UserPlan = {
   isPermanent: boolean;
   primaryVehicleId: string | null;
   requiresPrimarySelection: boolean;
+  obfuscatedAccountId: string | null;
 };
+
+export const GOOGLE_PLAY_PRODUCT_ID_PREMIUM_MONTHLY = 'mygarage_premium_monthly' as const;
 
 export type VehicleIconId = 'carFront' | 'car' | 'motorbike' | 'scooter' | 'truck' | 'van';
 

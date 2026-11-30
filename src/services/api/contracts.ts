@@ -170,4 +170,9 @@ export type ApiUserPlan = {
   isPermanent: boolean;
   primaryVehicleId: string | null;
   requiresPrimarySelection: boolean;
+  obfuscatedAccountId: string | null;
+};
+
+export type VerifyGooglePurchaseRequest = {
+  purchaseToken: string;
 };

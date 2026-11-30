@@ -18,6 +18,7 @@ import {
   GoogleLoginRequest,
   UpdateMaintenanceRequest,
   UpdateVehicleRequest,
+  VerifyGooglePurchaseRequest,
 } from './contracts';
 
 const jsonBody = (value: unknown) => JSON.stringify(value);
@@ -300,3 +301,11 @@ export const attachmentsApi = {
 };
 
 export const attachmentApi = attachmentsApi;
+
+export const billingApi = {
+  verifyGooglePurchase: (payload: VerifyGooglePurchaseRequest) =>
+    apiClient.request<ApiUserPlan>('/api/v1/billing/google/verify', {
+      method: 'POST',
+      body: jsonBody(payload),
+    }),
+};

@@ -24,15 +24,11 @@ export const GarageScreen: React.FC<Props> = ({ navigation }) => {
     canAddVehicle,
     canChangePrimaryVehicle,
     refreshPlan,
+    openPremiumModal,
   } = useApp();
   const colors = useAppColors();
   const styles = createStyles(colors);
   const [errorDialog, setErrorDialog] = useState<string | null>(null);
-  const [upgradeDialog, setUpgradeDialog] = useState<{ visible: boolean; title: string; message: string }>({
-    visible: false,
-    title: '',
-    message: '',
-  });
 
   const handleAddVehiclePress = () => {
     if (requiresPrimarySelection) {
@@ -40,12 +36,7 @@ export const GarageScreen: React.FC<Props> = ({ navigation }) => {
       return;
     }
     if (!canAddVehicle) {
-      setUpgradeDialog({
-        visible: true,
-        title: 'Limite Piano Free',
-        message:
-          'Il piano Free consente di gestire un solo veicolo. Per aggiungere altri veicoli al tuo garage, passa a un piano Premium.',
-      });
+      openPremiumModal();
       return;
     }
     navigation.navigate('VehicleForm', { mode: 'create' });
@@ -55,12 +46,7 @@ export const GarageScreen: React.FC<Props> = ({ navigation }) => {
     if (vehicle.isPrimary) return;
 
     if (!canChangePrimaryVehicle) {
-      setUpgradeDialog({
-        visible: true,
-        title: 'Funzionalità Premium',
-        message:
-          'Nel piano Free il veicolo principale non può essere modificato. Passa a Premium per gestire veicoli multipli e cambiare veicolo principale in ogni momento.',
-      });
+      openPremiumModal();
       return;
     }
 
@@ -156,21 +142,6 @@ export const GarageScreen: React.FC<Props> = ({ navigation }) => {
         message={errorDialog ?? ''}
         tone="danger"
         onDismiss={() => setErrorDialog(null)}
-      />
-
-      {/* Upgrade / Info Dialog */}
-      <AppDialog
-        visible={upgradeDialog.visible}
-        title={upgradeDialog.title}
-        message={upgradeDialog.message}
-        confirmLabel="Scopri Premium"
-        cancelLabel="Chiudi"
-        tone="info"
-        onConfirm={() => {
-          setUpgradeDialog((prev) => ({ ...prev, visible: false }));
-          navigateToPremium(navigation);
-        }}
-        onDismiss={() => setUpgradeDialog((prev) => ({ ...prev, visible: false }))}
       />
     </ScreenShell>
   );

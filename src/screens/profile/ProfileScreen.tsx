@@ -1,17 +1,32 @@
 import React, { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  LayoutAnimation,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  UIManager,
+  View,
+} from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
 import {
+  Calendar,
   CarFront,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Crown,
+  ExternalLink,
   FileDown,
   Info,
   LogOut,
   Moon,
   Paperclip,
+  ShieldCheck,
   Sparkles,
   UserRound,
 } from 'lucide-react-native';
@@ -19,39 +34,155 @@ import { ScreenShell } from '../../components/common/ScreenShell';
 import { ActionButton } from '../../components/common/ActionButton';
 import { AppDialog } from '../../components/common/AppDialog';
 import { useApp } from '../../store/AppContext';
+import { useBilling } from '../../hooks/useBilling';
+import { SubscriptionStatus } from '../../types';
 import { AppColors, appRadius, appShadows, appSpacing, appTypography } from '../../theme/theme';
 import { useAppColors, useThemePreference } from '../../theme/ThemeContext';
 
 type Props = NativeStackScreenProps<any>;
 
+// Abilita le animazioni di layout native su Android se supportate
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
 export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
-  const { user, logout, plan, refreshPlan } = useApp();
+  const { user, logout, plan, refreshPlan, openPremiumModal } = useApp();
   const colors = useAppColors();
   const styles = createStyles(colors);
   const { isDarkMode, setDarkMode } = useThemePreference();
-  const [isLogoutDialogVisible, setIsLogoutDialogVisible] = useState(false);
 
-  // Sincronizza lo stato effettivo del piano ogni volta che il Profilo entra in primo piano
+  const [isLogoutDialogVisible, setIsLogoutDialogVisible] = useState(false);
+  const [isPlanExpanded, setIsPlanExpanded] = useState(false);
+
+  // Hook unificato Google Play Billing
+  const {
+    displayPrice,
+    isPriceAvailable,
+    isPriceLoading,
+    isPurchasing,
+    isVerifying,
+    isSyncing,
+    billingError,
+    buySubscription,
+    syncActivePurchasesSilently,
+    retryVerification,
+    openManageSubscriptions,
+    clearError,
+  } = useBilling();
+
+  // Sincronizza silenziosamente gli acquisti Google Play quando il Profilo entra in primo piano
+  // e reimposta la sezione del piano nello stato iniziale chiuso ad ogni ingresso
   useFocusEffect(
     useCallback(() => {
-      void refreshPlan();
-    }, [refreshPlan]),
+      setIsPlanExpanded(false);
+      void syncActivePurchasesSilently();
+    }, [syncActivePurchasesSilently]),
   );
+
+  const togglePlanExpanded = () => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setIsPlanExpanded((prev) => !prev);
+  };
 
   const handleLogout = () => {
     setIsLogoutDialogVisible(false);
     void logout();
   };
 
+  const handleBuySubscription = async () => {
+    clearError();
+    await buySubscription();
+  };
+
+  const handleDiscoverPremium = () => {
+    clearError();
+    openPremiumModal();
+  };
+
+  const handleManageSubscriptions = async () => {
+    try {
+      await openManageSubscriptions();
+    } catch (err) {
+      console.warn('[ProfileScreen] Errore apertura gestione abbonamenti:', err);
+    }
+  };
+
   const userInitial = user?.name?.trim() ? user.name.trim().charAt(0).toUpperCase() : null;
+
+  // Riconoscimento rigoroso del tipo di account e piano
+  const isPermanentGrant = Boolean(
+    plan && (plan.isPermanent || plan.origin === 'GRANT' || plan.grantType != null),
+  );
   const isPremiumActive = Boolean(plan?.isPremium);
-  const planLabel = plan
-    ? plan.grantType === 'DEVELOPER'
-      ? 'Developer'
+  const isPlanDetermining = plan === null || (isSyncing && !plan?.isPremium && !isPermanentGrant);
+
+  // Etichetta del badge utente in intestazione
+  const planBadgeLabel = !isPlanDetermining && plan
+    ? isPermanentGrant
+      ? plan.grantType === 'DEVELOPER'
+        ? 'Developer'
+        : plan.grantType === 'TESTER'
+          ? 'Tester'
+          : plan.grantType === 'COLLABORATOR'
+            ? 'Collaborator'
+            : 'Premium'
       : plan.isPremium
         ? 'Premium'
         : 'Free'
-    : 'Attivo';
+    : 'Caricamento...';
+
+  // Formattazione prezzo mensile dinamico Google Play
+  const formattedMonthlyPrice = isPriceLoading
+    ? 'Caricamento prezzo...'
+    : displayPrice
+      ? `${displayPrice} / mese`
+      : 'Prezzo non disponibile';
+
+  // Formattazione data di rinnovo / scadenza
+  const formatIsoDate = (isoString: string | null | undefined): string | null => {
+    if (!isoString) return null;
+    try {
+      const d = new Date(isoString);
+      if (isNaN(d.getTime())) return null;
+      return d.toLocaleDateString('it-IT', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      });
+    } catch {
+      return null;
+    }
+  };
+
+  // Localizzazione dello stato abbonamento Google Play
+  const formatSubscriptionStatus = (status: SubscriptionStatus | null | undefined): string => {
+    switch (status) {
+      case 'ACTIVE':
+        return 'Attivo';
+      case 'IN_GRACE_PERIOD':
+        return 'In periodo di grazia';
+      case 'ON_HOLD':
+        return 'In sospeso';
+      case 'PAUSED':
+        return 'In pausa';
+      case 'CANCELED':
+        return 'Annullato (attivo fino a scadenza)';
+      case 'EXPIRED':
+        return 'Scaduto';
+      default:
+        return 'Attivo';
+    }
+  };
+
+  const grantTitle =
+    plan?.grantType === 'DEVELOPER'
+      ? 'Account Developer Abilitato'
+      : plan?.grantType === 'TESTER'
+        ? 'Account Tester Abilitato'
+        : plan?.grantType === 'COLLABORATOR'
+          ? 'Collaboratore MyGarage'
+          : 'MyGarage Premium Permanente';
 
   return (
     <ScreenShell>
@@ -81,7 +212,7 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             </Text>
             <View style={[styles.statusBadge, isPremiumActive ? styles.premiumBadge : styles.freeBadge]}>
               <Text style={[styles.statusBadgeText, isPremiumActive ? styles.premiumBadgeText : styles.freeBadgeText]}>
-                {planLabel}
+                {planBadgeLabel}
               </Text>
             </View>
           </View>
@@ -91,109 +222,251 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
         </View>
       </View>
 
-      {/* Sezione Piano & Vantaggi Premium */}
+      {/* Sezione Piano & Vantaggi */}
       <View style={styles.sectionBlock}>
         <Text style={styles.sectionTitle}>IL TUO PIANO</Text>
 
-        {isPremiumActive ? (
-          <View style={styles.premiumActiveCard}>
-            <View style={styles.premiumActiveHeader}>
-              <View style={styles.crownIconWrap}>
-                <Crown size={20} color="#F59E0B" strokeWidth={2.2} />
-              </View>
-              <View style={styles.premiumActiveTitleWrap}>
-                <Text style={styles.premiumActiveTitle}>
-                  {plan?.grantType === 'DEVELOPER' ? 'Account Developer Abilitato' : 'MyGarage Premium Attivo'}
-                </Text>
-                <Text style={styles.premiumActiveSubtitle}>
-                  Tutte le funzionalità esclusive sono sbloccate per il tuo account.
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.featureListActive}>
-              <View style={styles.featureItem}>
-                <CheckCircle2 size={15} color={colors.success} strokeWidth={2.4} />
-                <Text style={styles.featureItemText}>Veicoli multipli illimitati nel garage</Text>
-              </View>
-              <View style={styles.featureItem}>
-                <CheckCircle2 size={15} color={colors.success} strokeWidth={2.4} />
-                <Text style={styles.featureItemText}>Caricamento ricevute e fatture PDF o foto</Text>
-              </View>
-              <View style={styles.featureItem}>
-                <CheckCircle2 size={15} color={colors.success} strokeWidth={2.4} />
-                <Text style={styles.featureItemText}>Esportazione dello storico manutenzioni in PDF</Text>
-              </View>
-              <View style={styles.featureItem}>
-                <CheckCircle2 size={15} color={colors.success} strokeWidth={2.4} />
-                <Text style={styles.featureItemText}>Cambio del veicolo principale sempre consentito</Text>
-              </View>
-            </View>
+        {isPlanDetermining ? (
+          /* Stato di caricamento iniziale del piano dal backend / verifica store in corso */
+          <View style={styles.planLoadingCard}>
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text style={styles.planLoadingText}>Caricamento informazioni piano...</Text>
           </View>
         ) : (
-          <View style={styles.premiumPromoCard}>
-            <View style={styles.premiumPromoHeader}>
-              <View style={styles.crownIconWrap}>
-                <Crown size={22} color="#F59E0B" strokeWidth={2.2} />
-              </View>
-              <View style={styles.premiumPromoTitleWrap}>
-                <Text style={styles.premiumPromoEyebrow}>FUNZIONALITÀ ESCLUSIVE</Text>
-                <Text style={styles.premiumPromoTitle}>Vantaggi MyGarage Premium</Text>
-              </View>
-            </View>
-
-            <Text style={styles.premiumPromoDesc}>
-              Passando a Premium potrai superare i limiti del piano Free e gestire il tuo garage al massimo livello:
-            </Text>
-
-            <View style={styles.promoFeaturesList}>
-              <View style={styles.promoFeatureRow}>
-                <View style={styles.promoFeatureIcon}>
-                  <CarFront size={16} color="#F59E0B" strokeWidth={2.2} />
-                </View>
-                <View style={styles.promoFeatureContent}>
-                  <Text style={styles.promoFeatureTitle}>Veicoli multipli illimitati</Text>
-                  <Text style={styles.promoFeatureDesc}>Aggiungi tutte le auto, moto e furgoni che desideri.</Text>
-                </View>
-              </View>
-
-              <View style={styles.promoFeatureRow}>
-                <View style={styles.promoFeatureIcon}>
-                  <Paperclip size={16} color="#F59E0B" strokeWidth={2.2} />
-                </View>
-                <View style={styles.promoFeatureContent}>
-                  <Text style={styles.promoFeatureTitle}>Ricevute, fatture e libretti</Text>
-                  <Text style={styles.promoFeatureDesc}>Allega documenti PDF e fotografie ad ogni intervento.</Text>
-                </View>
-              </View>
-
-              <View style={styles.promoFeatureRow}>
-                <View style={styles.promoFeatureIcon}>
-                  <FileDown size={16} color="#F59E0B" strokeWidth={2.2} />
-                </View>
-                <View style={styles.promoFeatureContent}>
-                  <Text style={styles.promoFeatureTitle}>Esportazione report PDF</Text>
-                  <Text style={styles.promoFeatureDesc}>Scarica o stampa il fascicolo cronologico del veicolo.</Text>
-                </View>
+          /* Card a fisarmonica espandibile per tutti i tipi di piano (Free e Premium) */
+          <View
+            style={[
+              styles.planAccordionCard,
+              isPermanentGrant
+                ? styles.planAccordionCardPermanent
+                : isPremiumActive
+                  ? styles.planAccordionCardPremium
+                  : styles.planAccordionCardFree,
+            ]}
+          >
+            {/* Intestazione sempre visibile e cliccabile */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={isPlanExpanded ? 'Comprimi dettagli piano' : 'Espandi dettagli piano'}
+              accessibilityState={{ expanded: isPlanExpanded }}
+              onPress={togglePlanExpanded}
+              style={({ pressed }) => [
+                styles.accordionHeader,
+                pressed && styles.accordionHeaderPressed,
+              ]}
+            >
+              <View
+                style={[
+                  styles.accordionIconWrap,
+                  isPermanentGrant
+                    ? styles.shieldIconWrap
+                    : isPremiumActive
+                      ? styles.crownIconWrap
+                      : styles.freeIconWrap,
+                ]}
+              >
+                {isPermanentGrant ? (
+                  <ShieldCheck size={22} color="#10B981" strokeWidth={2.2} />
+                ) : isPremiumActive ? (
+                  <Crown size={22} color="#F59E0B" strokeWidth={2.2} />
+                ) : (
+                  <Sparkles size={20} color="#F59E0B" strokeWidth={2.2} />
+                )}
               </View>
 
-              <View style={styles.promoFeatureRow}>
-                <View style={styles.promoFeatureIcon}>
-                  <Sparkles size={16} color="#F59E0B" strokeWidth={2.2} />
+              <View style={styles.accordionTitleWrap}>
+                <View style={styles.accordionHeaderTopRow}>
+                  <Text style={styles.accordionHeaderTitle}>Il tuo piano</Text>
+                  <View style={[styles.statusBadge, isPremiumActive ? styles.premiumBadge : styles.freeBadge]}>
+                    <Text style={[styles.statusBadgeText, isPremiumActive ? styles.premiumBadgeText : styles.freeBadgeText]}>
+                      {planBadgeLabel}
+                    </Text>
+                  </View>
+                  {isPremiumActive && !isPermanentGrant && plan?.subscriptionStatus && (
+                    <View style={styles.statusPill}>
+                      <Text style={styles.statusPillText}>
+                        {formatSubscriptionStatus(plan.subscriptionStatus)}
+                      </Text>
+                    </View>
+                  )}
                 </View>
-                <View style={styles.promoFeatureContent}>
-                  <Text style={styles.promoFeatureTitle}>Gestione completa e libera</Text>
-                  <Text style={styles.promoFeatureDesc}>Cambia o elimina veicoli in ogni momento senza restrizioni.</Text>
-                </View>
-              </View>
-            </View>
 
-            <View style={styles.playBillingNotice}>
-              <Info size={14} color={colors.muted} strokeWidth={2} />
-              <Text style={styles.playBillingNoticeText}>
-                Gli abbonamenti in-app saranno attivabili con il prossimo aggiornamento su Google Play Store.
-              </Text>
-            </View>
+                <Text style={styles.accordionHeaderSubtitle} numberOfLines={1}>
+                  {isPermanentGrant
+                    ? 'Vantaggi Premium attivi a tempo indeterminato'
+                    : isPremiumActive
+                      ? 'Tutti i vantaggi Premium sono attivi'
+                      : 'Piano base gratuito con funzionalità essenziali'}
+                </Text>
+              </View>
+
+              <View style={styles.chevronWrap}>
+                {isPlanExpanded ? (
+                  <ChevronUp size={20} color={colors.muted} strokeWidth={2.2} />
+                ) : (
+                  <ChevronDown size={20} color={colors.muted} strokeWidth={2.2} />
+                )}
+              </View>
+            </Pressable>
+
+            {/* Contenuto dettagliato visibile solo quando espanso */}
+            {isPlanExpanded && (
+              <View style={styles.accordionBody}>
+                <View style={styles.accordionDivider} />
+
+                {isPermanentGrant ? (
+                  /* 1. UTENTE CON GRANT GRATUITO PERMANENTE (Developer / Tester / Collaborator) */
+                  <>
+                    <View style={styles.grantTitleRow}>
+                      <Text style={styles.premiumActiveTitle}>{grantTitle}</Text>
+                      <View style={styles.permanentBadge}>
+                        <Text style={styles.permanentBadgeText}>Gratuito permanente</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.premiumActiveSubtitle}>
+                      Accesso completo e illimitato permanente a tutte le funzionalità.
+                    </Text>
+
+                    <Text style={styles.permanentGrantNotice}>
+                      Questo account dispone di un grant speciale permanente. Non sono richieste sottoscrizioni né rinnovi di pagamento.
+                    </Text>
+
+                    <View style={styles.featureListActive}>
+                      <View style={styles.featureItem}>
+                        <CheckCircle2 size={15} color={colors.success} strokeWidth={2.4} />
+                        <Text style={styles.featureItemText}>Veicoli illimitati gestibili nel garage</Text>
+                      </View>
+                      <View style={styles.featureItem}>
+                        <CheckCircle2 size={15} color={colors.success} strokeWidth={2.4} />
+                        <Text style={styles.featureItemText}>Allegati illimitati PDF e JPEG alle manutenzioni</Text>
+                      </View>
+                      <View style={styles.featureItem}>
+                        <CheckCircle2 size={15} color={colors.success} strokeWidth={2.4} />
+                        <Text style={styles.featureItemText}>Esportazione completa dello storico in formato PDF</Text>
+                      </View>
+                      <View style={styles.featureItem}>
+                        <CheckCircle2 size={15} color={colors.success} strokeWidth={2.4} />
+                        <Text style={styles.featureItemText}>Esperienza fluida e senza annunci pubblicitari</Text>
+                      </View>
+                    </View>
+                  </>
+                ) : isPremiumActive ? (
+                  /* 2. UTENTE PREMIUM CON ABBONAMENTO GOOGLE PLAY */
+                  <>
+                    <View style={styles.premiumExpandedHeader}>
+                      <Text style={styles.premiumActiveTitle}>MyGarage Premium Attivo</Text>
+                      <Text style={styles.premiumActiveSubtitle}>
+                        Abbonamento Google Play attivo e sincronizzato.
+                      </Text>
+                    </View>
+
+                    {/* Box dettagli abbonamento Google Play */}
+                    <View style={styles.subscriptionDetailsBox}>
+                      <View style={styles.subscriptionDetailRow}>
+                        <Text style={styles.subscriptionDetailLabel}>Stato abbonamento:</Text>
+                        <View style={styles.statusPill}>
+                          <Text style={styles.statusPillText}>
+                            {formatSubscriptionStatus(plan.subscriptionStatus)}
+                          </Text>
+                        </View>
+                      </View>
+
+                      {plan.expiresAt && (
+                        <View style={styles.subscriptionDetailRow}>
+                          <Text style={styles.subscriptionDetailLabel}>
+                            {plan.autoRenewing ? 'Prossimo rinnovo:' : 'Scadenza abbonamento:'}
+                          </Text>
+                          <View style={styles.dateRow}>
+                            <Calendar size={13} color={colors.text} strokeWidth={2} />
+                            <Text style={styles.subscriptionDetailValue}>
+                              {formatIsoDate(plan.expiresAt)}
+                            </Text>
+                          </View>
+                        </View>
+                      )}
+
+                      <View style={styles.subscriptionDetailRow}>
+                        <Text style={styles.subscriptionDetailLabel}>Costo del piano:</Text>
+                        <Text style={styles.subscriptionDetailValue}>{formattedMonthlyPrice}</Text>
+                      </View>
+                    </View>
+
+                    {/* Elenco vantaggi sbloccati */}
+                    <View style={styles.featureListActive}>
+                      <View style={styles.featureItem}>
+                        <CheckCircle2 size={15} color={colors.success} strokeWidth={2.4} />
+                        <Text style={styles.featureItemText}>Veicoli illimitati gestibili nel garage</Text>
+                      </View>
+                      <View style={styles.featureItem}>
+                        <CheckCircle2 size={15} color={colors.success} strokeWidth={2.4} />
+                        <Text style={styles.featureItemText}>Allegati illimitati PDF e JPEG alle manutenzioni</Text>
+                      </View>
+                      <View style={styles.featureItem}>
+                        <CheckCircle2 size={15} color={colors.success} strokeWidth={2.4} />
+                        <Text style={styles.featureItemText}>Esportazione completa dello storico in PDF</Text>
+                      </View>
+                      <View style={styles.featureItem}>
+                        <CheckCircle2 size={15} color={colors.success} strokeWidth={2.4} />
+                        <Text style={styles.featureItemText}>Esperienza fluida e senza pubblicità</Text>
+                      </View>
+                    </View>
+
+                    {/* Pulsanti azioni abbonamento */}
+                    <View style={styles.planCardActions}>
+                      <ActionButton
+                        title="Gestisci abbonamento"
+                        variant="secondary"
+                        icon={<ExternalLink size={16} color={colors.primary} strokeWidth={2.2} />}
+                        onPress={handleManageSubscriptions}
+                        fullWidth
+                      />
+                    </View>
+                  </>
+                ) : (
+                  /* 3. UTENTE FREE - DETTAGLI E PROMOZIONE PREMIUM */
+                  <>
+                    <View style={styles.freeExpandedHeader}>
+                      <Text style={styles.compactPromoEyebrow}>PIANO ATTUALE: FREE</Text>
+                      <Text style={styles.compactPromoTitle}>MyGarage Premium</Text>
+                      <Text style={styles.compactPromoSubtitle}>
+                        Sblocca tutte le funzionalità di MyGarage senza limiti.
+                      </Text>
+                    </View>
+
+                    {/* Elenco vantaggi Premium sbloccabili */}
+                    <View style={styles.featureListActive}>
+                      <View style={styles.featureItem}>
+                        <CheckCircle2 size={15} color={colors.primary} strokeWidth={2.4} />
+                        <Text style={styles.featureItemText}>Veicoli illimitati gestibili nel garage</Text>
+                      </View>
+                      <View style={styles.featureItem}>
+                        <CheckCircle2 size={15} color={colors.primary} strokeWidth={2.4} />
+                        <Text style={styles.featureItemText}>Allegati illimitati PDF e JPEG alle manutenzioni</Text>
+                      </View>
+                      <View style={styles.featureItem}>
+                        <CheckCircle2 size={15} color={colors.primary} strokeWidth={2.4} />
+                        <Text style={styles.featureItemText}>Esportazione completa dello storico in PDF</Text>
+                      </View>
+                      <View style={styles.featureItem}>
+                        <CheckCircle2 size={15} color={colors.primary} strokeWidth={2.4} />
+                        <Text style={styles.featureItemText}>Esperienza fluida e senza pubblicità</Text>
+                      </View>
+                    </View>
+
+                    {/* Pulsanti Azione per Utente Free */}
+                    <View style={styles.planCardActions}>
+                      <ActionButton
+                        title="Scopri Premium"
+                        variant="primary"
+                        icon={<Crown size={16} color={colors.white} strokeWidth={2.4} />}
+                        onPress={handleDiscoverPremium}
+                        fullWidth
+                      />
+                    </View>
+                  </>
+                )}
+              </View>
+            )}
           </View>
         )}
       </View>
@@ -268,7 +541,7 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
         </View>
       </View>
 
-      {/* Sezione Logout separata */}
+      {/* Sezione Logout */}
       <View style={styles.logoutBlock}>
         <ActionButton
           title="Esci dall'account"
@@ -288,6 +561,25 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
         tone="danger"
         onDismiss={() => setIsLogoutDialogVisible(false)}
         onConfirm={handleLogout}
+      />
+
+      {/* Dialog di gestione errori Google Play Billing / retry verifica */}
+      <AppDialog
+        visible={Boolean(billingError)}
+        title={billingError?.isRetryable ? 'Verifica in sospeso' : 'Google Play Billing'}
+        message={billingError?.message ?? ''}
+        confirmLabel={billingError?.isRetryable ? 'Riprova verifica' : 'Chiudi'}
+        cancelLabel={billingError?.isRetryable ? 'Annulla' : undefined}
+        tone={billingError?.isRetryable ? 'info' : 'error'}
+        onDismiss={clearError}
+        onConfirm={() => {
+          if (billingError?.isRetryable) {
+            void retryVerification();
+          } else {
+            clearError();
+          }
+        }}
+        onCancel={clearError}
       />
     </ScreenShell>
   );
@@ -353,50 +645,55 @@ const createStyles = (colors: AppColors) =>
     nameRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
+      justifyContent: 'space-between',
+      gap: appSpacing.xs,
     },
     userName: {
+      ...appTypography.title,
       fontSize: 17,
       fontWeight: '800',
-      color: colors.text,
       fontFamily: 'Manrope_800ExtraBold',
-      flexShrink: 1,
+      color: colors.text,
+      flex: 1,
+    },
+    userEmail: {
+      ...appTypography.caption,
+      color: colors.muted,
+      marginTop: 2,
+      fontSize: 12,
     },
     statusBadge: {
-      backgroundColor: `${colors.success}18`,
-      paddingHorizontal: 7,
-      paddingVertical: 2,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
       borderRadius: appRadius.full,
     },
     statusBadgeText: {
-      color: colors.success,
-      fontSize: 10,
+      fontSize: 11,
       fontWeight: '700',
       fontFamily: 'Manrope_700Bold',
     },
+    freeBadge: {
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    freeBadgeText: {
+      color: colors.muted,
+    },
     premiumBadge: {
       backgroundColor: 'rgba(245, 158, 11, 0.15)',
+      borderWidth: 1,
+      borderColor: '#F59E0B',
     },
     premiumBadgeText: {
       color: '#D97706',
-    },
-    freeBadge: {
-      backgroundColor: `${colors.primary}18`,
-    },
-    freeBadgeText: {
-      color: colors.primary,
-    },
-    userEmail: {
-      color: colors.muted,
-      fontSize: 13,
-      marginTop: 2,
-      fontFamily: 'Manrope_500Medium',
     },
     sectionBlock: {
       marginBottom: appSpacing.md,
     },
     sectionTitle: {
-      ...appTypography.eyebrow,
+      ...appTypography.caption,
+      fontWeight: '800',
       color: colors.muted,
       fontSize: 10,
       letterSpacing: 0.8,
@@ -470,12 +767,113 @@ const createStyles = (colors: AppColors) =>
       marginTop: appSpacing.md,
       marginBottom: appSpacing.xl,
     },
-    /* Card Piano Premium Attivo */
+
+    /* Card di caricamento stato piano */
+    planLoadingCard: {
+      backgroundColor: colors.card,
+      borderRadius: appRadius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: appSpacing.lg,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: appSpacing.sm,
+      ...appShadows.subtle,
+    },
+    planLoadingText: {
+      ...appTypography.caption,
+      color: colors.muted,
+      fontSize: 13,
+    },
+
+    /* Card fisarmonica espandibile per tutti i piani */
+    planAccordionCard: {
+      backgroundColor: colors.card,
+      borderRadius: appRadius.lg,
+      borderWidth: 1.5,
+      overflow: 'hidden',
+      ...appShadows.subtle,
+    },
+    planAccordionCardFree: {
+      borderColor: 'rgba(245, 158, 11, 0.35)',
+    },
+    planAccordionCardPremium: {
+      borderColor: 'rgba(245, 158, 11, 0.45)',
+    },
+    planAccordionCardPermanent: {
+      borderColor: 'rgba(16, 185, 129, 0.45)',
+    },
+    accordionHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      padding: appSpacing.md,
+      gap: appSpacing.sm,
+    },
+    accordionHeaderPressed: {
+      backgroundColor: colors.primarySoft,
+    },
+    accordionIconWrap: {
+      width: 42,
+      height: 42,
+      borderRadius: appRadius.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    freeIconWrap: {
+      backgroundColor: 'rgba(245, 158, 11, 0.12)',
+    },
+    accordionTitleWrap: {
+      flex: 1,
+      minWidth: 0,
+    },
+    accordionHeaderTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      flexWrap: 'wrap',
+    },
+    accordionHeaderTitle: {
+      ...appTypography.heading,
+      fontSize: 15,
+      fontWeight: '800',
+      fontFamily: 'Manrope_800ExtraBold',
+      color: colors.text,
+    },
+    accordionHeaderSubtitle: {
+      ...appTypography.caption,
+      color: colors.muted,
+      fontSize: 12,
+      marginTop: 2,
+    },
+    chevronWrap: {
+      width: 28,
+      height: 28,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginLeft: 2,
+    },
+    accordionBody: {
+      paddingHorizontal: appSpacing.md,
+      paddingBottom: appSpacing.md,
+    },
+    accordionDivider: {
+      height: 1,
+      backgroundColor: colors.border,
+      marginBottom: appSpacing.sm,
+    },
+    premiumExpandedHeader: {
+      marginBottom: appSpacing.xs,
+    },
+    freeExpandedHeader: {
+      marginBottom: appSpacing.xs,
+    },
+
+    /* Card Piano Premium Attivo & Grant Permanente */
     premiumActiveCard: {
       backgroundColor: colors.card,
       borderRadius: appRadius.lg,
       borderWidth: 1.5,
-      borderColor: 'rgba(245, 158, 11, 0.35)',
+      borderColor: 'rgba(245, 158, 11, 0.45)',
       padding: appSpacing.md,
       ...appShadows.subtle,
     },
@@ -483,18 +881,53 @@ const createStyles = (colors: AppColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: appSpacing.sm,
-      marginBottom: appSpacing.sm,
+      marginBottom: appSpacing.xs,
     },
     crownIconWrap: {
-      width: 40,
-      height: 40,
+      width: 42,
+      height: 42,
       borderRadius: appRadius.md,
       backgroundColor: 'rgba(245, 158, 11, 0.12)',
       alignItems: 'center',
       justifyContent: 'center',
     },
+    shieldIconWrap: {
+      width: 42,
+      height: 42,
+      borderRadius: appRadius.md,
+      backgroundColor: 'rgba(16, 185, 129, 0.12)',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     premiumActiveTitleWrap: {
       flex: 1,
+    },
+    grantTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      flexWrap: 'wrap',
+    },
+    permanentBadge: {
+      backgroundColor: 'rgba(16, 185, 129, 0.15)',
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: appRadius.full,
+      borderWidth: 1,
+      borderColor: '#10B981',
+    },
+    permanentBadgeText: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: '#059669',
+      fontFamily: 'Manrope_700Bold',
+    },
+    permanentGrantNotice: {
+      ...appTypography.caption,
+      color: colors.muted,
+      fontSize: 12,
+      lineHeight: 16,
+      marginVertical: appSpacing.xs,
     },
     premiumActiveTitle: {
       ...appTypography.heading,
@@ -509,6 +942,53 @@ const createStyles = (colors: AppColors) =>
       fontSize: 12,
       marginTop: 2,
     },
+
+    /* Box dettagli abbonamento Google Play */
+    subscriptionDetailsBox: {
+      backgroundColor: colors.background,
+      borderRadius: appRadius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: appSpacing.sm,
+      marginVertical: appSpacing.xs,
+      gap: 6,
+    },
+    subscriptionDetailRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    subscriptionDetailLabel: {
+      ...appTypography.caption,
+      color: colors.muted,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    subscriptionDetailValue: {
+      ...appTypography.body,
+      fontSize: 12.5,
+      fontWeight: '700',
+      fontFamily: 'Manrope_700Bold',
+      color: colors.text,
+    },
+    statusPill: {
+      backgroundColor: 'rgba(16, 185, 129, 0.15)',
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: appRadius.full,
+    },
+    statusPillText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: '#059669',
+    },
+    dateRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+
+    /* Elenco caratteristiche Premium */
     featureListActive: {
       gap: 6,
       marginTop: appSpacing.xs,
@@ -528,94 +1008,53 @@ const createStyles = (colors: AppColors) =>
       fontFamily: 'Manrope_600SemiBold',
     },
 
-    /* Card Promo Premium per Utenti Free */
-    premiumPromoCard: {
+    /* Card promozionale compatta per utenti Free */
+    compactPromoCard: {
       backgroundColor: colors.card,
       borderRadius: appRadius.lg,
       borderWidth: 1.5,
-      borderColor: '#F59E0B',
+      borderColor: 'rgba(245, 158, 11, 0.45)',
       padding: appSpacing.md,
-      ...appShadows.card,
+      ...appShadows.subtle,
     },
-    premiumPromoHeader: {
+    compactPromoHeader: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: appSpacing.sm,
-      marginBottom: appSpacing.xs,
+      marginBottom: appSpacing.sm,
     },
-    premiumPromoTitleWrap: {
+    compactPromoTitleWrap: {
       flex: 1,
     },
-    premiumPromoEyebrow: {
+    compactPromoEyebrow: {
       ...appTypography.eyebrow,
       color: '#D97706',
       fontSize: 10,
       letterSpacing: 1.1,
     },
-    premiumPromoTitle: {
+    compactPromoTitle: {
       ...appTypography.title,
-      fontSize: 18,
+      fontSize: 17,
       fontWeight: '800',
       fontFamily: 'Manrope_800ExtraBold',
       color: colors.text,
-    },
-    premiumPromoDesc: {
-      ...appTypography.body,
-      fontSize: 13,
-      lineHeight: 18,
-      color: colors.muted,
-      marginVertical: appSpacing.xs,
-    },
-    promoFeaturesList: {
-      gap: appSpacing.sm,
-      marginVertical: appSpacing.xs,
-    },
-    promoFeatureRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: appSpacing.sm,
-    },
-    promoFeatureIcon: {
-      width: 28,
-      height: 28,
-      borderRadius: appRadius.xs,
-      backgroundColor: 'rgba(245, 158, 11, 0.12)',
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginTop: 2,
-    },
-    promoFeatureContent: {
-      flex: 1,
-    },
-    promoFeatureTitle: {
-      ...appTypography.body,
-      fontSize: 13,
-      fontWeight: '700',
-      fontFamily: 'Manrope_700Bold',
-      color: colors.text,
-    },
-    promoFeatureDesc: {
-      ...appTypography.caption,
-      fontSize: 12,
-      color: colors.muted,
-      lineHeight: 16,
       marginTop: 1,
     },
-    playBillingNotice: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
+    compactPromoSubtitle: {
+      ...appTypography.caption,
+      fontSize: 12.5,
+      color: colors.muted,
+      marginTop: 2,
+    },
+    compactPlanActions: {
+      marginTop: appSpacing.xs,
+      gap: appSpacing.xs,
+    },
+    planCardActions: {
       marginTop: appSpacing.sm,
       paddingTop: appSpacing.xs,
       borderTopWidth: 1,
       borderTopColor: colors.border,
-    },
-    playBillingNoticeText: {
-      ...appTypography.caption,
-      flex: 1,
-      fontSize: 11.5,
-      color: colors.muted,
-      fontStyle: 'italic',
-      lineHeight: 15,
+      gap: appSpacing.xs,
     },
   });

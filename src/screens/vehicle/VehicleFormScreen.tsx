@@ -36,7 +36,7 @@ export const getCanonicalPlate = (value: string): string => {
 };
 
 export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
-  const { addVehicle, updateVehicle, vehicles, requiresPrimarySelection, canAddVehicle, canWriteVehicle, refreshPlan } = useApp();
+  const { addVehicle, updateVehicle, vehicles, requiresPrimarySelection, canAddVehicle, canWriteVehicle, refreshPlan, openPremiumModal } = useApp();
   const colors = useAppColors();
   const styles = createStyles(colors);
 
@@ -85,7 +85,7 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
         cancelLabel: 'Torna indietro',
         onConfirm: () => {
           setDialog(null);
-          navigateToPremium(navigation);
+          openPremiumModal();
         },
         onCancel: () => {
           setDialog(null);
@@ -181,7 +181,7 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
         cancelLabel: 'Chiudi',
         onConfirm: () => {
           setDialog(null);
-          navigateToPremium(navigation);
+          openPremiumModal();
         },
       });
       return;
@@ -344,7 +344,7 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
               cancelLabel: 'Chiudi',
               onConfirm: () => {
                 setDialog(null);
-                navigateToPremium(navigation);
+                openPremiumModal();
               },
             });
             return;

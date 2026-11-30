@@ -16,8 +16,8 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "com.mygarage.app",
-      "versionCode": 1,
+      "package": "it.sailstudio.mygarage",
+      "versionCode": 5,
       "adaptiveIcon": {
         "backgroundColor": "#1263A6",
         "foregroundImage": "./assets/branding/generated/icon-foreground.png",
@@ -56,7 +56,8 @@
         {
           "iosUrlScheme": "com.googleusercontent.apps.742714618297-hq2u016qnmv64v8qn1fn07rdnp5f6ch1"
         }
-      ]
+      ],
+      "expo-iap"
     ],
     "extra": {
       "eas": {

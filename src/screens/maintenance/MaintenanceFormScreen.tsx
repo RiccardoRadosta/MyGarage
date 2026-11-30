@@ -111,6 +111,7 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
     canWriteMaintenanceForVehicle,
     canManageAttachments,
     refreshPlan,
+    openPremiumModal,
   } = useApp();
   const colors = useAppColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -199,17 +200,7 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
   const handlePickPending = async (source: 'camera' | 'library' | 'pdf') => {
     if (picking || saving) return;
     if (!canManageAttachments) {
-      setDialog({
-        tone: 'info',
-        title: 'Funzionalità Premium',
-        message: 'Il caricamento di ricevute e documenti di spesa è riservato agli utenti Premium.',
-        confirmLabel: 'Scopri Premium',
-        cancelLabel: 'Chiudi',
-        onConfirm: () => {
-          setDialog(null);
-          navigateToPremium(navigation);
-        },
-      });
+      openPremiumModal();
       return;
     }
     setPicking(true);
@@ -361,7 +352,7 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
           cancelLabel: 'Chiudi',
           onConfirm: () => {
             setDialog(null);
-            navigateToPremium(navigation);
+            openPremiumModal();
           },
         });
         return;
@@ -639,7 +630,7 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
                 title="Scopri Premium"
                 variant="secondary"
                 size="compact"
-                onPress={() => navigateToPremium(navigation)}
+                onPress={() => openPremiumModal()}
               />
             </View>
           )
