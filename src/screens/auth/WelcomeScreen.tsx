@@ -4,12 +4,15 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ShieldCheck } from 'lucide-react-native';
 import { ScreenShell } from '../../components/common/ScreenShell';
 import { ActionButton } from '../../components/common/ActionButton';
+import { AppDialog } from '../../components/common/AppDialog';
+import { useApp } from '../../store/AppContext';
 import { AppColors, appRadius, appShadows, appSpacing, appTypography } from '../../theme/theme';
 import { useAppColors, useThemePreference } from '../../theme/ThemeContext';
 
 type Props = NativeStackScreenProps<any>;
 
 export const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
+  const { accountDeletedMessage, clearAccountDeletedMessage } = useApp();
   const colors = useAppColors();
   const { isDarkMode } = useThemePreference();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -65,6 +68,15 @@ export const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
           />
         </View>
       </View>
+
+      <AppDialog
+        visible={accountDeletedMessage !== null}
+        title="Account eliminato"
+        message={accountDeletedMessage ?? ''}
+        confirmLabel="OK"
+        tone="info"
+        onDismiss={clearAccountDeletedMessage}
+      />
     </ScreenShell>
   );
 };

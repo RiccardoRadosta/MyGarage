@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { MaintenanceRecord, SubscriptionTier, User, UserPlan, Vehicle } from '../types';
-import { ApiCostsSummary, ApiUserPlan } from '../services/api/contracts';
+import { ApiCostsSummary, ApiUserPlan, DeleteAccountRequest, DeleteAccountResponse } from '../services/api/contracts';
 import { ApiError, apiClient } from '../services/api/ApiClient';
 import { authApi, costsApi, maintenancesApi, usersApi, vehiclesApi } from '../services/api/api';
 import { fromApiMaintenance, fromApiUser, fromApiUserPlan, fromApiVehicle, toApiMaintenancePayload } from '../services/api/mappers';
@@ -10,6 +10,8 @@ const INITIAL_USER: User = {
   id: 'u-1',
   name: 'Marco',
   email: 'marco@ilmioGarage.it',
+  hasPassword: true,
+  hasGoogleAccount: false,
 };
 
 const INITIAL_VEHICLES: Vehicle[] = [
@@ -66,6 +68,9 @@ type AppContextType = {
   register: (name: string, email: string, password: string, confirmPassword: string) => Promise<boolean>;
   updateProfile: (name: string, email: string) => Promise<void>;
   logout: () => Promise<void>;
+  deleteAccount: (payload: DeleteAccountRequest) => Promise<DeleteAccountResponse>;
+  accountDeletedMessage: string | null;
+  clearAccountDeletedMessage: () => void;
   addVehicle: (vehicle: Omit<Vehicle, 'id' | 'createdAt'>) => Promise<Vehicle>;
   updateVehicle: (vehicle: Vehicle) => Promise<void>;
   deleteVehicle: (vehicleId: string) => Promise<void>;
@@ -95,6 +100,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isSettingPrimary, setIsSettingPrimary] = useState(false);
   const [welcomePending, setWelcomePending] = useState(false);
   const [isPremiumModalVisible, setIsPremiumModalVisible] = useState(false);
+  const [accountDeletedMessage, setAccountDeletedMessage] = useState<string | null>(null);
+
+  const clearAccountDeletedMessage = useCallback(() => {
+    setAccountDeletedMessage(null);
+  }, []);
 
   const openPremiumModal = useCallback(() => {
     setIsPremiumModalVisible(true);
@@ -225,6 +235,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: 'u-1',
       name: 'Marco',
       email: email.trim(),
+      hasPassword: true,
+      hasGoogleAccount: false,
     });
     setIsAuthenticated(true);
     return true;
@@ -278,11 +290,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: 'u-2',
       name: name.trim(),
       email: email.trim(),
+      hasPassword: true,
+      hasGoogleAccount: false,
     });
-      setWelcomePending(true);
+    setWelcomePending(true);
     setIsAuthenticated(true);
     return true;
   };
+
+  const resetLocalSessionState = useCallback(async () => {
+    endSession();
+    await signOutGoogle();
+    setWelcomePending(false);
+    setIsPremiumModalVisible(false);
+    setIsAuthenticated(false);
+    setUser(null);
+    setPlan(null);
+    setVehicles([]);
+    setMaintenanceRecords([]);
+    setCostSummary(null);
+  }, [endSession]);
 
   const logout = async () => {
     endSession();
@@ -293,15 +320,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         await apiClient.clearTokens();
       }
     }
-    await signOutGoogle();
-    setWelcomePending(false);
-    setIsAuthenticated(false);
-    setUser(null);
-    setPlan(null);
-    setVehicles([]);
-    setMaintenanceRecords([]);
-    setCostSummary(null);
+    await resetLocalSessionState();
   };
+
+  const deleteAccount = useCallback(
+    async (payload: DeleteAccountRequest): Promise<DeleteAccountResponse> => {
+      if (!apiClient.isConfigured) {
+        throw new ApiError(
+          'Eliminazione account non disponibile in modalità locale: configura la connessione al server e riprova.',
+          0,
+          'API_NOT_CONFIGURED',
+        );
+      }
+
+      const response = await usersApi.deleteAccount(payload);
+      if (response.status !== 'ACCOUNT_DELETED') {
+        throw new Error('Risposta inattesa dal server durante l’eliminazione dell’account.');
+      }
+
+      try {
+        await apiClient.clearTokens();
+      } catch {
+        // Garantisce comunque il reset locale della sessione dopo 200 ACCOUNT_DELETED
+      } finally {
+        await resetLocalSessionState();
+        setAccountDeletedMessage(
+          response.message ||
+            'Il tuo account MyGarage e tutti i dati associati sono stati eliminati definitivamente.',
+        );
+      }
+      return response;
+    },
+    [resetLocalSessionState],
+  );
 
   const updateProfile = async (name: string, email: string) => {
     if (!user) throw new Error('Devi accedere prima di modificare il profilo.');
@@ -657,6 +708,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       register,
       updateProfile,
       logout,
+      deleteAccount,
+      accountDeletedMessage,
+      clearAccountDeletedMessage,
       addVehicle,
       updateVehicle,
       deleteVehicle,
@@ -700,6 +754,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isPremiumModalVisible,
       openPremiumModal,
       closePremiumModal,
+      deleteAccount,
+      accountDeletedMessage,
+      clearAccountDeletedMessage,
     ],
   );
 

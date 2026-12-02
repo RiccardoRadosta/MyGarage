@@ -146,7 +146,12 @@ export class ApiClient {
       console.info('[Allegati API] risposta', { method, url: safeUrlForDiagnostics(url), status: response.status });
     }
 
-    if (response.status === 401 && authenticated && path !== '/api/v1/auth/logout') {
+    if (
+      response.status === 401 &&
+      authenticated &&
+      path !== '/api/v1/auth/logout' &&
+      path !== '/api/v1/users/me/delete'
+    ) {
       if (retryAfterRefresh) {
         const refreshed = await this.refreshAccessToken();
         if (refreshed) return this.request<T>(path, options, authenticated, false);

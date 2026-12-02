@@ -28,6 +28,7 @@ import {
   Paperclip,
   ShieldCheck,
   Sparkles,
+  Trash2,
   UserRound,
 } from 'lucide-react-native';
 import { ScreenShell } from '../../components/common/ScreenShell';
@@ -543,6 +544,27 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
               </Pressable>
             </>
           )}
+
+          <View style={styles.rowDivider} />
+
+          {/* Riga: Elimina account */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Elimina account"
+            onPress={() => navigation.navigate('DeleteAccount')}
+            style={({ pressed }) => [styles.settingRow, pressed && styles.settingRowPressed]}
+          >
+            <View style={[styles.settingIconWrap, { backgroundColor: 'rgba(220, 38, 38, 0.12)' }]}>
+              <Trash2 size={18} color={colors.danger} strokeWidth={2} />
+            </View>
+
+            <View style={styles.settingContent}>
+              <Text style={[styles.settingLabel, { color: colors.danger }]}>Elimina account</Text>
+              <Text style={styles.settingHint}>Rimuovi definitivamente account e dati</Text>
+            </View>
+
+            <ChevronRight size={18} color={colors.muted} />
+          </Pressable>
         </View>
       </View>
 

@@ -15,6 +15,8 @@ import {
   ApiVehicleSummary,
   CreateMaintenanceRequest,
   CreateVehicleRequest,
+  DeleteAccountRequest,
+  DeleteAccountResponse,
   GoogleLoginRequest,
   UpdateMaintenanceRequest,
   UpdateVehicleRequest,
@@ -108,6 +110,13 @@ export const usersApi = {
   plan: () => apiClient.request<ApiUserPlan>('/api/v1/users/me/plan'),
   updateMe: (payload: Partial<Pick<ApiUser, 'name' | 'email'>>) =>
     apiClient.request<ApiUser>('/api/v1/users/me', { method: 'PATCH', body: jsonBody(payload) }),
+  deleteAccount: (payload: DeleteAccountRequest) =>
+    apiClient.request<DeleteAccountResponse>(
+      '/api/v1/users/me/delete',
+      { method: 'POST', body: jsonBody(payload) },
+      true,
+      false,
+    ),
 };
 
 export const dashboardApi = {

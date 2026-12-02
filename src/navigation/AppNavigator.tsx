@@ -29,6 +29,7 @@ import { GarageScreen } from '../screens/garage/GarageScreen';
 import { CostsScreen } from '../screens/costs/CostsScreen';
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import { ProfileEditScreen } from '../screens/profile/ProfileEditScreen';
+import { DeleteAccountScreen } from '../screens/profile/DeleteAccountScreen';
 import { VehicleDetailScreen } from '../screens/vehicle/VehicleDetailScreen';
 import { VehicleFormScreen } from '../screens/vehicle/VehicleFormScreen';
 import { PrimaryVehicleSelectionScreen } from '../screens/vehicle/PrimaryVehicleSelectionScreen';
@@ -294,6 +295,7 @@ export const AppNavigator = () => {
               <RootStack.Screen name="MainTabs" component={MainTabs} />
               <RootStack.Screen name="PrimaryVehicleSelection" component={PrimaryVehicleSelectionScreen} />
               <RootStack.Screen name="ProfileEdit" component={ProfileEditScreen} />
+              <RootStack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
               <RootStack.Screen name="VehicleDetail" component={VehicleDetailScreen} />
               <RootStack.Screen name="VehicleForm" component={VehicleFormScreen} />
               <RootStack.Screen name="MaintenanceForm" component={MaintenanceFormScreen} />

@@ -2,6 +2,8 @@ export type User = {
   id: string;
   name: string;
   email: string;
+  hasPassword: boolean;
+  hasGoogleAccount: boolean;
 };
 
 export type Vehicle = {

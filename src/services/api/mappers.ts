@@ -38,6 +38,8 @@ export const fromApiUser = (user: ApiUser): User => ({
   id: user.id,
   name: user.name,
   email: user.email,
+  hasPassword: Boolean(user.hasPassword),
+  hasGoogleAccount: Boolean(user.hasGoogleAccount),
 });
 
 export const fromApiVehicle = (vehicle: ApiVehicle): Vehicle => ({

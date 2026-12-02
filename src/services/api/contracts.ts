@@ -18,6 +18,20 @@ export type ApiUser = {
   name: string;
   email: string;
   createdAt?: string;
+  hasPassword: boolean;
+  hasGoogleAccount: boolean;
+};
+
+export type DeleteAccountRequest = {
+  password?: string;
+  googleIdToken?: string;
+  confirmActiveSubscriptionCancellationWarning: boolean;
+};
+
+export type DeleteAccountResponse = {
+  status: 'ACCOUNT_DELETED';
+  message: string;
+  hadActiveAutoRenewingSubscription: boolean;
 };
 
 export type ApiTokens = {
