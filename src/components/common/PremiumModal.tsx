@@ -128,7 +128,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) 
             {/* Intestazione con Corona dorata */}
             <View style={styles.header}>
               <View style={styles.crownWrap}>
-                <Crown size={28} color="#F59E0B" strokeWidth={2.4} />
+                <Crown size={22} color="#F59E0B" strokeWidth={2.4} />
               </View>
               <Text style={styles.title}>Porta il tuo garage al livello successivo</Text>
               <Text style={styles.subtitle}>
@@ -172,7 +172,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) 
             <View style={styles.featuresList}>
               <View style={styles.featureItem}>
                 <View style={styles.featureIconWrap}>
-                  <CarFront size={18} color="#F59E0B" strokeWidth={2.2} />
+                  <CarFront size={15} color="#F59E0B" strokeWidth={2.2} />
                 </View>
                 <View style={styles.featureContent}>
                   <Text style={styles.featureTitle}>Veicoli illimitati</Text>
@@ -184,7 +184,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) 
 
               <View style={styles.featureItem}>
                 <View style={styles.featureIconWrap}>
-                  <Wrench size={18} color="#F59E0B" strokeWidth={2.2} />
+                  <Wrench size={15} color="#F59E0B" strokeWidth={2.2} />
                 </View>
                 <View style={styles.featureContent}>
                   <Text style={styles.featureTitle}>Manutenzioni e spese illimitate</Text>
@@ -196,7 +196,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) 
 
               <View style={styles.featureItem}>
                 <View style={styles.featureIconWrap}>
-                  <Paperclip size={18} color="#F59E0B" strokeWidth={2.2} />
+                  <Paperclip size={15} color="#F59E0B" strokeWidth={2.2} />
                 </View>
                 <View style={styles.featureContent}>
                   <Text style={styles.featureTitle}>Allegati PDF e immagini</Text>
@@ -208,7 +208,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) 
 
               <View style={styles.featureItem}>
                 <View style={styles.featureIconWrap}>
-                  <FileDown size={18} color="#F59E0B" strokeWidth={2.2} />
+                  <FileDown size={15} color="#F59E0B" strokeWidth={2.2} />
                 </View>
                 <View style={styles.featureContent}>
                   <Text style={styles.featureTitle}>Esportazione report PDF</Text>
@@ -220,7 +220,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) 
 
               <View style={styles.featureItem}>
                 <View style={styles.featureIconWrap}>
-                  <Sparkles size={18} color="#F59E0B" strokeWidth={2.2} />
+                  <Sparkles size={15} color="#F59E0B" strokeWidth={2.2} />
                 </View>
                 <View style={styles.featureContent}>
                   <Text style={styles.featureTitle}>Nessuna pubblicità</Text>
@@ -311,13 +311,13 @@ const createStyles = (colors: AppColors) =>
       backgroundColor: 'rgba(0, 0, 0, 0.65)',
       justifyContent: 'center',
       alignItems: 'center',
-      paddingHorizontal: appSpacing.lg,
-      paddingVertical: appSpacing.xl,
+      paddingHorizontal: 16,
+      paddingVertical: 16,
     },
     card: {
       width: '100%',
       maxWidth: 440,
-      maxHeight: '90%',
+      maxHeight: '94%',
       backgroundColor: colors.card,
       borderRadius: appRadius.xl,
       borderWidth: 1.5,
@@ -328,8 +328,8 @@ const createStyles = (colors: AppColors) =>
     },
     closeButton: {
       position: 'absolute',
-      top: 14,
-      right: 14,
+      top: 12,
+      right: 12,
       zIndex: 10,
       width: 32,
       height: 32,
@@ -341,30 +341,30 @@ const createStyles = (colors: AppColors) =>
       borderColor: colors.border,
     },
     scrollContent: {
-      paddingHorizontal: appSpacing.lg,
-      paddingTop: appSpacing.xl,
-      paddingBottom: appSpacing.lg,
+      paddingHorizontal: 16,
+      paddingTop: 16,
+      paddingBottom: 12,
     },
     header: {
       alignItems: 'center',
-      marginBottom: appSpacing.md,
-      paddingTop: appSpacing.xs,
+      marginBottom: 10,
+      paddingTop: 0,
     },
     crownWrap: {
-      width: 56,
-      height: 56,
-      borderRadius: 28,
+      width: 44,
+      height: 44,
+      borderRadius: 22,
       backgroundColor: 'rgba(245, 158, 11, 0.14)',
       alignItems: 'center',
       justifyContent: 'center',
-      marginBottom: appSpacing.sm,
+      marginBottom: 8,
       borderWidth: 1,
       borderColor: 'rgba(245, 158, 11, 0.3)',
     },
     title: {
       ...appTypography.heading,
-      fontSize: 19,
-      lineHeight: 25,
+      fontSize: 17.5,
+      lineHeight: 22,
       fontWeight: '800',
       fontFamily: 'Manrope_800ExtraBold',
       color: colors.text,
@@ -373,11 +373,11 @@ const createStyles = (colors: AppColors) =>
     },
     subtitle: {
       ...appTypography.caption,
-      fontSize: 13,
+      fontSize: 12.5,
       color: colors.muted,
       textAlign: 'center',
-      marginTop: 4,
-      lineHeight: 18,
+      marginTop: 2,
+      lineHeight: 16,
     },
     errorBanner: {
       flexDirection: 'row',
@@ -439,8 +439,8 @@ const createStyles = (colors: AppColors) =>
       marginTop: 2,
     },
     featuresList: {
-      gap: appSpacing.sm,
-      marginVertical: appSpacing.xs,
+      gap: 8,
+      marginVertical: 2,
     },
     featureItem: {
       flexDirection: 'row',
@@ -448,8 +448,8 @@ const createStyles = (colors: AppColors) =>
       gap: appSpacing.sm,
     },
     featureIconWrap: {
-      width: 32,
-      height: 32,
+      width: 28,
+      height: 28,
       borderRadius: appRadius.sm,
       backgroundColor: 'rgba(245, 158, 11, 0.12)',
       alignItems: 'center',
@@ -461,26 +461,26 @@ const createStyles = (colors: AppColors) =>
     },
     featureTitle: {
       ...appTypography.body,
-      fontSize: 13.5,
+      fontSize: 13,
       fontWeight: '700',
       fontFamily: 'Manrope_700Bold',
       color: colors.text,
     },
     featureDesc: {
       ...appTypography.caption,
-      fontSize: 12,
+      fontSize: 11.5,
       color: colors.muted,
-      lineHeight: 16,
-      marginTop: 1,
+      lineHeight: 15,
+      marginTop: 0,
     },
     priceContainer: {
       backgroundColor: 'rgba(245, 158, 11, 0.08)',
       borderRadius: appRadius.md,
       borderWidth: 1,
       borderColor: 'rgba(245, 158, 11, 0.25)',
-      paddingVertical: appSpacing.sm + 2,
+      paddingVertical: 10,
       paddingHorizontal: appSpacing.md,
-      marginVertical: appSpacing.md,
+      marginVertical: 10,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -499,7 +499,7 @@ const createStyles = (colors: AppColors) =>
     },
     priceHighlight: {
       ...appTypography.title,
-      fontSize: 21,
+      fontSize: 19,
       fontWeight: '800',
       fontFamily: 'Manrope_800ExtraBold',
       color: '#D97706',
@@ -509,7 +509,7 @@ const createStyles = (colors: AppColors) =>
       ...appTypography.caption,
       fontSize: 11,
       color: colors.muted,
-      marginTop: 3,
+      marginTop: 2,
       textAlign: 'center',
     },
     priceUnavailableWrap: {
@@ -522,11 +522,11 @@ const createStyles = (colors: AppColors) =>
       textAlign: 'center',
     },
     actionBlock: {
-      gap: appSpacing.xs,
-      marginTop: appSpacing.xs,
+      gap: 4,
+      marginTop: 0,
     },
     restoreButton: {
-      paddingVertical: appSpacing.xs,
+      paddingVertical: 4,
       alignItems: 'center',
       justifyContent: 'center',
     },

@@ -10,7 +10,19 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "http://192.168.0.173:8080",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "742714618297-hq2u016qnmv64v8qn1fn07rdnp5f6ch1.apps.googleusercontent.com"
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "742714618297-hq2u016qnmv64v8qn1fn07rdnp5f6ch1.apps.googleusercontent.com",
+        "EXPO_PUBLIC_ADMOB_BANNER_UNIT_ID": "ca-app-pub-3940256099942544/9214589741"
+      }
+    },
+    "preview-online": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://mygarage-backend-463658012427.europe-west1.run.app",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "742714618297-hq2u016qnmv64v8qn1fn07rdnp5f6ch1.apps.googleusercontent.com",
+        "EXPO_PUBLIC_ADMOB_BANNER_UNIT_ID": "ca-app-pub-3940256099942544/9214589741"
       }
     },
     "playtest": {
@@ -20,7 +32,8 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "http://192.168.0.173:8080",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "742714618297-hq2u016qnmv64v8qn1fn07rdnp5f6ch1.apps.googleusercontent.com"
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "742714618297-hq2u016qnmv64v8qn1fn07rdnp5f6ch1.apps.googleusercontent.com",
+        "EXPO_PUBLIC_ADMOB_BANNER_UNIT_ID": "ca-app-pub-3940256099942544/9214589741"
       }
     },
     "closedtesting": {
@@ -30,7 +43,8 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://mygarage-backend-463658012427.europe-west1.run.app",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "742714618297-hq2u016qnmv64v8qn1fn07rdnp5f6ch1.apps.googleusercontent.com"
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "742714618297-hq2u016qnmv64v8qn1fn07rdnp5f6ch1.apps.googleusercontent.com",
+        "EXPO_PUBLIC_ADMOB_BANNER_UNIT_ID": "ca-app-pub-3940256099942544/9214589741"
       }
     },
     "production": {
@@ -39,7 +53,8 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://mygarage-backend-463658012427.europe-west1.run.app",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "742714618297-hq2u016qnmv64v8qn1fn07rdnp5f6ch1.apps.googleusercontent.com"
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "742714618297-hq2u016qnmv64v8qn1fn07rdnp5f6ch1.apps.googleusercontent.com",
+        "EXPO_PUBLIC_ADMOB_BANNER_UNIT_ID": "ca-app-pub-3502273319280030/6049268444"
       }
     }
   }

@@ -6,6 +6,7 @@ import path from 'node:path';
 // Importazione DIRETTA delle classi e funzioni pure reali di produzione
 import { selectStandardSubscriptionOffer } from '../src/services/billing/billingOfferSelector.ts';
 import { BillingSessionManager } from '../src/services/billing/billingSessionManager.ts';
+import { evaluateShouldShowAds } from '../src/services/billing/adsEligibility.ts';
 
 describe('Suite Test Fase 5.4.2 – Google Play Billing', () => {
 
@@ -419,10 +420,12 @@ describe('Suite Test Fase 5.4.2 – Google Play Billing', () => {
     const billingServicePath = path.join(rootDir, 'src', 'services', 'billing', 'billingService.ts');
     const useBillingPath = path.join(rootDir, 'src', 'hooks', 'useBilling.ts');
     const profileScreenPath = path.join(rootDir, 'src', 'screens', 'profile', 'ProfileScreen.tsx');
+    const premiumModalPath = path.join(rootDir, 'src', 'components', 'common', 'PremiumModal.tsx');
 
     const billingServiceContent = fs.readFileSync(billingServicePath, 'utf-8');
     const useBillingContent = fs.readFileSync(useBillingPath, 'utf-8');
     const profileScreenContent = fs.readFileSync(profileScreenPath, 'utf-8');
+    const premiumModalContent = fs.readFileSync(premiumModalPath, 'utf-8');
 
     it('Controllo statico 1: Assoluta assenza di finishTransaction() in tutto il codice sorgente', () => {
       // Rimuove i commenti per verificare solo il codice eseguibile
@@ -507,15 +510,13 @@ describe('Suite Test Fase 5.4.2 – Google Play Billing', () => {
       );
     });
 
-    it('Controllo statico 4: ProfileScreen delega correttamente le azioni a useBilling e distingue i grant permanenti', () => {
-      // Verifica che ProfileScreen utilizzi useBilling
+    it('Controllo statico 4: ProfileScreen e PremiumModal delegano correttamente le azioni a useBilling e distinguono i grant permanenti', () => {
+      // Verifica che ProfileScreen utilizzi useBilling e apra PremiumModal
       assert.match(
         profileScreenContent,
         /useBilling\(\)/,
         'ProfileScreen.tsx deve utilizzare l\'hook useBilling()',
       );
-
-      // Verifica che chiami i metodi corretti
       assert.match(
         profileScreenContent,
         /\bbuySubscription\b/,
@@ -523,13 +524,35 @@ describe('Suite Test Fase 5.4.2 – Google Play Billing', () => {
       );
       assert.match(
         profileScreenContent,
-        /\brestorePurchases\b/,
-        'ProfileScreen.tsx deve utilizzare restorePurchases da useBilling',
+        /\bopenManageSubscriptions\b/,
+        'ProfileScreen.tsx deve utilizzare openManageSubscriptions da useBilling',
       );
       assert.match(
         profileScreenContent,
-        /\bopenManageSubscriptions\b/,
-        'ProfileScreen.tsx deve utilizzare openManageSubscriptions da useBilling',
+        /\bopenPremiumModal\b/,
+        'ProfileScreen.tsx deve aprire PremiumModal tramite openPremiumModal',
+      );
+
+      // Verifica che PremiumModal utilizzi useBilling e gestisca acquisto + ripristino
+      assert.match(
+        premiumModalContent,
+        /useBilling\(\)/,
+        'PremiumModal.tsx deve utilizzare l\'hook useBilling()',
+      );
+      assert.match(
+        premiumModalContent,
+        /\bbuySubscription\b/,
+        'PremiumModal.tsx deve utilizzare buySubscription da useBilling',
+      );
+      assert.match(
+        premiumModalContent,
+        /\brestorePurchases\b/,
+        'PremiumModal.tsx deve utilizzare restorePurchases da useBilling',
+      );
+      assert.match(
+        premiumModalContent,
+        /await\s+restorePurchases\s*\(/,
+        'PremiumModal.tsx deve invocare restorePurchases() nel flusso di ripristino',
       );
 
       // Verifica distinzione grant permanente
@@ -537,6 +560,152 @@ describe('Suite Test Fase 5.4.2 – Google Play Billing', () => {
         profileScreenContent,
         /isPermanentGrant/,
         'ProfileScreen.tsx deve verificare e gestire esplicitamente i grant permanenti',
+      );
+    });
+  });
+
+  describe('PARTE 3: Protezione Premium/Free per futura integrazione AdMob (adsEligibility.ts)', () => {
+    const baseFreeInput = {
+      isAuthenticated: true,
+      isInitializing: false,
+      activeSessionKey: 'u1_1000',
+      plan: {
+        tier: 'FREE',
+        isPremium: false,
+        origin: 'FREE_TIER',
+        grantType: null,
+        subscriptionStatus: null,
+        productId: null,
+        expiresAt: null,
+        autoRenewing: false,
+        isPermanent: false,
+        primaryVehicleId: 'v1',
+        requiresPrimarySelection: false,
+        obfuscatedAccountId: 'obf_1',
+      },
+      isSyncing: false,
+      isVerifying: false,
+      isPurchasing: false,
+      isRestoring: false,
+      hasPendingRetry: false,
+      billingError: null,
+      syncStatus: 'EMPTY',
+      syncedSessionKey: 'u1_1000',
+    };
+
+    it('restituisce true per Free verificato con Play EMPTY', () => {
+      assert.equal(evaluateShouldShowAds(baseFreeInput), true);
+    });
+
+    it('restituisce true per Free verificato con Play senza SKU MyGarage (NO_MATCHING_SKU)', () => {
+      assert.equal(evaluateShouldShowAds({ ...baseFreeInput, syncStatus: 'NO_MATCHING_SKU' }), true);
+    });
+
+    it('restituisce false per utente Premium Google Play', () => {
+      assert.equal(
+        evaluateShouldShowAds({
+          ...baseFreeInput,
+          plan: { ...baseFreeInput.plan, tier: 'PREMIUM', isPremium: true, origin: 'GOOGLE_PLAY' },
+          syncStatus: 'VERIFIED_PREMIUM',
+        }),
+        false,
+      );
+    });
+
+    it('restituisce false per Grant DEVELOPER, TESTER e COLLABORATOR', () => {
+      for (const grantType of ['DEVELOPER', 'TESTER', 'COLLABORATOR']) {
+        assert.equal(
+          evaluateShouldShowAds({
+            ...baseFreeInput,
+            plan: {
+              ...baseFreeInput.plan,
+              tier: 'PREMIUM',
+              isPremium: true,
+              origin: 'GRANT',
+              grantType,
+              isPermanent: true,
+            },
+            syncStatus: 'IDLE',
+            syncedSessionKey: null,
+          }),
+          false,
+        );
+      }
+    });
+
+    it('restituisce false se il piano non è ancora caricato (plan = null) o app in inizializzazione', () => {
+      assert.equal(evaluateShouldShowAds({ ...baseFreeInput, plan: null }), false);
+      assert.equal(evaluateShouldShowAds({ ...baseFreeInput, isInitializing: true }), false);
+    });
+
+    it('restituisce false durante la prima sincronizzazione o operazioni Billing attive', () => {
+      assert.equal(
+        evaluateShouldShowAds({
+          ...baseFreeInput,
+          isSyncing: true,
+          syncStatus: 'SYNCING',
+          syncedSessionKey: null,
+        }),
+        false,
+      );
+      assert.equal(evaluateShouldShowAds({ ...baseFreeInput, syncStatus: 'SYNCING' }), false);
+      assert.equal(evaluateShouldShowAds({ ...baseFreeInput, isVerifying: true }), false);
+      assert.equal(evaluateShouldShowAds({ ...baseFreeInput, isPurchasing: true }), false);
+      assert.equal(evaluateShouldShowAds({ ...baseFreeInput, isRestoring: true }), false);
+      assert.equal(evaluateShouldShowAds({ ...baseFreeInput, hasPendingRetry: true }), false);
+    });
+
+    it('mantiene true durante una ri-sincronizzazione silenziosa in background su sessione già confermata Free', () => {
+      assert.equal(
+        evaluateShouldShowAds({
+          ...baseFreeInput,
+          isSyncing: true,
+          syncStatus: 'EMPTY',
+          syncedSessionKey: 'u1_1000',
+        }),
+        true,
+      );
+      assert.equal(
+        evaluateShouldShowAds({
+          ...baseFreeInput,
+          isSyncing: true,
+          syncStatus: 'NO_MATCHING_SKU',
+          syncedSessionKey: 'u1_1000',
+        }),
+        true,
+      );
+    });
+
+    it('restituisce false se Play restituisce UNAVAILABLE, ERROR o IDLE', () => {
+      assert.equal(evaluateShouldShowAds({ ...baseFreeInput, syncStatus: 'UNAVAILABLE' }), false);
+      assert.equal(evaluateShouldShowAds({ ...baseFreeInput, syncStatus: 'ERROR' }), false);
+      assert.equal(evaluateShouldShowAds({ ...baseFreeInput, syncStatus: 'IDLE' }), false);
+    });
+
+    it('restituisce false se acquisto trovato ma backend non raggiungibile (PURCHASE_UNVERIFIED)', () => {
+      assert.equal(
+        evaluateShouldShowAds({ ...baseFreeInput, syncStatus: 'PURCHASE_UNVERIFIED' }),
+        false,
+      );
+    });
+
+    it('restituisce false dopo cambio account finché non completa la sync della nuova sessione', () => {
+      assert.equal(
+        evaluateShouldShowAds({
+          ...baseFreeInput,
+          activeSessionKey: 'u2_2000',
+          syncedSessionKey: 'u1_1000',
+        }),
+        false,
+      );
+      assert.equal(
+        evaluateShouldShowAds({
+          ...baseFreeInput,
+          activeSessionKey: 'u2_2000',
+          syncedSessionKey: null,
+          syncStatus: 'IDLE',
+        }),
+        false,
       );
     });
   });

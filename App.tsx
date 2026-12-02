@@ -18,6 +18,7 @@ import { AppNavigator } from './src/navigation/AppNavigator';
 import { getAppColors } from './src/theme/theme';
 import { ThemeProvider, useThemePreference } from './src/theme/ThemeContext';
 import { LoadingScreen } from './src/components/common/LoadingScreen';
+import { prefetchAdsAtStartup } from './src/services/adsService';
 
 const PremiumModalHost: React.FC = () => {
   const { isPremiumModalVisible, closePremiumModal, openPremiumModal } = useApp();
@@ -77,6 +78,11 @@ export default function App() {
     Manrope_700Bold,
     Manrope_800ExtraBold,
   });
+
+  // Pre-riscalda silenziosamente UMP (e MobileAds se già consentito) in parallelo al caricamento iniziale
+  useEffect(() => {
+    void prefetchAdsAtStartup();
+  }, []);
 
   return (
     <SafeAreaProvider>

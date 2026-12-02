@@ -36,6 +36,28 @@ export interface RequestSubscriptionPurchaseOptions {
 let isConnected = false;
 let connectionPromise: Promise<boolean> | null = null;
 
+function isTransientBillingConnectionError(error: unknown): boolean {
+  const errObj = error as { code?: unknown; message?: unknown } | null;
+  const code = errObj?.code != null ? String(errObj.code).toLowerCase() : '';
+  const message =
+    errObj?.message != null
+      ? String(errObj.message).toLowerCase()
+      : error instanceof Error
+        ? error.message.toLowerCase()
+        : '';
+
+  return (
+    code === 'not-prepared' ||
+    code === 'service-disconnected' ||
+    code === 'service-unavailable' ||
+    message.includes('not-prepared') ||
+    message.includes('billing client not ready') ||
+    message.includes('store service is not connected') ||
+    message.includes('service is not connected') ||
+    message.includes('service disconnected')
+  );
+}
+
 /**
  * Inizializza la connessione con Google Play Billing.
  * Protetto contro chiamate concorrenti multiple.
@@ -150,6 +172,9 @@ export async function fetchSubscriptionDetails(): Promise<SubscriptionDetails | 
       isPriceAvailable,
     };
   } catch (error) {
+    if (isTransientBillingConnectionError(error)) {
+      isConnected = false;
+    }
     console.warn('[BillingService] fetchSubscriptionDetails failed:', error);
     return null;
   }
@@ -227,6 +252,9 @@ export async function fetchAvailablePurchases(): Promise<AvailablePurchasesResul
     }
     return { status: 'SUCCESS', purchases };
   } catch (error) {
+    if (isTransientBillingConnectionError(error)) {
+      isConnected = false;
+    }
     console.warn('[BillingService] getAvailablePurchases failed:', error);
     return { status: 'ERROR', error };
   }

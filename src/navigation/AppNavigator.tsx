@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
-import { Linking } from 'react-native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { Linking, Platform, View } from 'react-native';
+import { BottomTabBar, BottomTabBarProps, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import {
   createNavigationContainerRef,
@@ -8,11 +8,16 @@ import {
   LinkingOptions,
   NavigationContainer,
 } from '@react-navigation/native';
+import { AdsConsentStatus } from 'react-native-google-mobile-ads';
 import { Home, CarFront, Wrench, Wallet, User } from 'lucide-react-native';
 import { useApp } from '../store/AppContext';
+import { useBilling } from '../hooks/useBilling';
+import { useShouldShowAds } from '../hooks/useShouldShowAds';
+import { useAdsServiceState, prefetchAdsAtStartup } from '../services/adsService';
 import { getAppColors } from '../theme/theme';
 import { useThemePreference } from '../theme/ThemeContext';
 import { extractResetTokenFromUrl } from '../utils/linkingUtils';
+import { AdBanner } from '../components/ads/AdBanner';
 import { LoadingScreen } from '../components/common/LoadingScreen';
 import { WelcomeScreen } from '../screens/auth/WelcomeScreen';
 import { LoginScreen } from '../screens/auth/LoginScreen';
@@ -53,12 +58,56 @@ const linking: LinkingOptions<any> = {
   },
 };
 
+const INITIAL_BILLING_GATE_TIMEOUT_MS = 3000;
+
+type SessionAdDecision = {
+  sessionKey: string;
+  allowAdSlot: boolean;
+};
+
+const SessionAdContext = createContext<boolean>(false);
+
+const MainTabBar: React.FC<BottomTabBarProps> = (props) => {
+  const { isDarkMode } = useThemePreference();
+  const colors = getAppColors(isDarkMode);
+  const shouldShowAds = useShouldShowAds();
+  const adsState = useAdsServiceState();
+  const isSessionAdSlotAllowed = useContext(SessionAdContext);
+
+  const isAdSlotActive =
+    isSessionAdSlotAllowed &&
+    (Platform.OS === 'android' || Platform.OS === 'ios') &&
+    shouldShowAds &&
+    adsState.canRequestAds;
+
+  const effectiveTabBarProps: BottomTabBarProps = isAdSlotActive
+    ? {
+        ...props,
+        insets: {
+          ...props.insets,
+          bottom: 0,
+        },
+      }
+    : props;
+
+  return (
+    <View style={{ backgroundColor: colors.card }}>
+      <BottomTabBar {...effectiveTabBarProps} />
+      <AdBanner
+        bottomInset={props.insets.bottom}
+        isSessionAdSlotAllowed={isSessionAdSlotAllowed}
+      />
+    </View>
+  );
+};
+
 const MainTabs = () => {
   const { isDarkMode } = useThemePreference();
   const colors = getAppColors(isDarkMode);
 
   return (
     <Tab.Navigator
+      tabBar={(props) => <MainTabBar {...props} />}
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
@@ -94,10 +143,89 @@ const MainTabs = () => {
 };
 
 export const AppNavigator = () => {
-  const { isAuthenticated, isInitializing } = useApp();
+  const { isAuthenticated, isInitializing, plan, getActiveSessionKey } = useApp();
+  const { syncStatus, syncedSessionKey } = useBilling();
+  const shouldShowAds = useShouldShowAds();
+  const adsState = useAdsServiceState();
   const { isDarkMode } = useThemePreference();
   const colors = getAppColors(isDarkMode);
   const initialUrlHandledRef = React.useRef(false);
+  const [timedOutSessionKey, setTimedOutSessionKey] = useState<string | null>(null);
+  const sessionAdDecisionRef = useRef<SessionAdDecision | null>(null);
+
+  const isMobilePlatform = Platform.OS === 'android' || Platform.OS === 'ios';
+  const activeSessionKey = getActiveSessionKey();
+  const isKnownNonAdAccount = Boolean(
+    plan &&
+      (plan.tier !== 'FREE' ||
+        plan.isPremium !== false ||
+        plan.isPermanent !== false ||
+        plan.origin === 'GRANT' ||
+        plan.grantType != null),
+  );
+  const isPotentiallyFreeAccount = Boolean(
+    !isInitializing && isAuthenticated && activeSessionKey && plan && !isKnownNonAdAccount,
+  );
+  const isBillingSettledForSession = Boolean(
+    activeSessionKey &&
+      syncedSessionKey === activeSessionKey &&
+      (syncStatus === 'EMPTY' ||
+        syncStatus === 'NO_MATCHING_SKU' ||
+        syncStatus === 'VERIFIED_PREMIUM' ||
+        syncStatus === 'PURCHASE_UNVERIFIED'),
+  );
+  const isUmpInfoSettled = !isMobilePlatform || adsState.consentStatus !== AdsConsentStatus.UNKNOWN;
+  const hasBillingGateTimedOut = Boolean(
+    activeSessionKey && timedOutSessionKey === activeSessionKey,
+  );
+  const shouldWaitForInitialBillingGate =
+    isPotentiallyFreeAccount &&
+    (!isBillingSettledForSession || !isUmpInfoSettled) &&
+    !hasBillingGateTimedOut;
+
+  if (!isAuthenticated || !activeSessionKey) {
+    sessionAdDecisionRef.current = null;
+  } else if (!isInitializing && !shouldWaitForInitialBillingGate) {
+    if (sessionAdDecisionRef.current?.sessionKey !== activeSessionKey) {
+      sessionAdDecisionRef.current = {
+        sessionKey: activeSessionKey,
+        allowAdSlot:
+          isMobilePlatform &&
+          shouldShowAds &&
+          adsState.canRequestAds &&
+          isBillingSettledForSession &&
+          !isKnownNonAdAccount,
+      };
+    }
+  }
+
+  const isSessionAdSlotAllowed = Boolean(
+    activeSessionKey &&
+      sessionAdDecisionRef.current?.sessionKey === activeSessionKey &&
+      sessionAdDecisionRef.current.allowAdSlot,
+  );
+
+  useEffect(() => {
+    if (shouldWaitForInitialBillingGate && !isUmpInfoSettled) {
+      void prefetchAdsAtStartup();
+    }
+  }, [isUmpInfoSettled, shouldWaitForInitialBillingGate]);
+
+  useEffect(() => {
+    if (!shouldWaitForInitialBillingGate || !activeSessionKey) {
+      return undefined;
+    }
+
+    const sessionSnapshot = activeSessionKey;
+    const timeoutId = setTimeout(() => {
+      setTimedOutSessionKey(sessionSnapshot);
+    }, INITIAL_BILLING_GATE_TIMEOUT_MS);
+
+    return () => {
+      clearTimeout(timeoutId);
+    };
+  }, [activeSessionKey, shouldWaitForInitialBillingGate]);
+
   const navTheme = {
     ...(isDarkMode ? { ...DefaultTheme, dark: true } : DefaultTheme),
     colors: {
@@ -145,34 +273,36 @@ export const AppNavigator = () => {
     };
   }, [isAuthenticated]);
 
-  if (isInitializing) {
+  if (isInitializing || shouldWaitForInitialBillingGate) {
     return <LoadingScreen />;
   }
 
   return (
-    <NavigationContainer ref={navigationRef} linking={linking} theme={navTheme}>
-      <RootStack.Navigator screenOptions={{ headerShown: false }}>
-        {!isAuthenticated ? (
-          <>
-            <RootStack.Screen name="Welcome" component={WelcomeScreen} />
-            <RootStack.Screen name="Login" component={LoginScreen} />
-            <RootStack.Screen name="Register" component={RegisterScreen} />
-            <RootStack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
-            <RootStack.Screen name="ResetPassword" component={ResetPasswordScreen} />
-          </>
-        ) : (
-          <>
-            <RootStack.Screen name="MainTabs" component={MainTabs} />
-            <RootStack.Screen name="PrimaryVehicleSelection" component={PrimaryVehicleSelectionScreen} />
-            <RootStack.Screen name="ProfileEdit" component={ProfileEditScreen} />
-            <RootStack.Screen name="VehicleDetail" component={VehicleDetailScreen} />
-            <RootStack.Screen name="VehicleForm" component={VehicleFormScreen} />
-            <RootStack.Screen name="MaintenanceForm" component={MaintenanceFormScreen} />
-            <RootStack.Screen name="MaintenanceDetail" component={MaintenanceDetailScreen} />
-            <RootStack.Screen name="MaintenanceHistory" component={MaintenanceHistoryScreen} />
-          </>
-        )}
-      </RootStack.Navigator>
-    </NavigationContainer>
+    <SessionAdContext.Provider value={isSessionAdSlotAllowed}>
+      <NavigationContainer ref={navigationRef} linking={linking} theme={navTheme}>
+        <RootStack.Navigator screenOptions={{ headerShown: false }}>
+          {!isAuthenticated ? (
+            <>
+              <RootStack.Screen name="Welcome" component={WelcomeScreen} />
+              <RootStack.Screen name="Login" component={LoginScreen} />
+              <RootStack.Screen name="Register" component={RegisterScreen} />
+              <RootStack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+              <RootStack.Screen name="ResetPassword" component={ResetPasswordScreen} />
+            </>
+          ) : (
+            <>
+              <RootStack.Screen name="MainTabs" component={MainTabs} />
+              <RootStack.Screen name="PrimaryVehicleSelection" component={PrimaryVehicleSelectionScreen} />
+              <RootStack.Screen name="ProfileEdit" component={ProfileEditScreen} />
+              <RootStack.Screen name="VehicleDetail" component={VehicleDetailScreen} />
+              <RootStack.Screen name="VehicleForm" component={VehicleFormScreen} />
+              <RootStack.Screen name="MaintenanceForm" component={MaintenanceFormScreen} />
+              <RootStack.Screen name="MaintenanceDetail" component={MaintenanceDetailScreen} />
+              <RootStack.Screen name="MaintenanceHistory" component={MaintenanceHistoryScreen} />
+            </>
+          )}
+        </RootStack.Navigator>
+      </NavigationContainer>
+    </SessionAdContext.Provider>
   );
 };

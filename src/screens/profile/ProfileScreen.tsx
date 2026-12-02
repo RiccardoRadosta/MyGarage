@@ -35,6 +35,7 @@ import { ActionButton } from '../../components/common/ActionButton';
 import { AppDialog } from '../../components/common/AppDialog';
 import { useApp } from '../../store/AppContext';
 import { useBilling } from '../../hooks/useBilling';
+import { openAdPrivacyOptionsForm, useAdsServiceState } from '../../services/adsService';
 import { SubscriptionStatus } from '../../types';
 import { AppColors, appRadius, appShadows, appSpacing, appTypography } from '../../theme/theme';
 import { useAppColors, useThemePreference } from '../../theme/ThemeContext';
@@ -54,6 +55,7 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
 
   const [isLogoutDialogVisible, setIsLogoutDialogVisible] = useState(false);
   const [isPlanExpanded, setIsPlanExpanded] = useState(false);
+  const adsState = useAdsServiceState();
 
   // Hook unificato Google Play Billing
   const {
@@ -516,6 +518,31 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
               thumbColor={colors.white}
             />
           </View>
+
+          {adsState.privacyOptionsRequired && !isPremiumActive && (
+            <>
+              <View style={styles.rowDivider} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Preferenze privacy annunci"
+                onPress={() => {
+                  void openAdPrivacyOptionsForm();
+                }}
+                style={({ pressed }) => [styles.settingRow, pressed && styles.settingRowPressed]}
+              >
+                <View style={styles.settingIconWrap}>
+                  <ShieldCheck size={18} color={colors.primary} strokeWidth={2} />
+                </View>
+
+                <View style={styles.settingContent}>
+                  <Text style={styles.settingLabel}>Preferenze privacy annunci</Text>
+                  <Text style={styles.settingHint}>Gestisci il consenso per la pubblicità</Text>
+                </View>
+
+                <ChevronRight size={18} color={colors.muted} />
+              </Pressable>
+            </>
+          )}
         </View>
       </View>
 

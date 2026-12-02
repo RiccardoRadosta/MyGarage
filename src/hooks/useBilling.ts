@@ -31,6 +31,16 @@ export interface BillingErrorState {
   isRetryable: boolean;
 }
 
+export type BillingSyncStatus =
+  | 'IDLE'
+  | 'SYNCING'
+  | 'VERIFIED_PREMIUM'
+  | 'EMPTY'
+  | 'NO_MATCHING_SKU'
+  | 'UNAVAILABLE'
+  | 'ERROR'
+  | 'PURCHASE_UNVERIFIED';
+
 export interface PendingRetryData {
   token: string;
   sessionKey: string;
@@ -54,6 +64,11 @@ function useBillingInternal() {
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
   const [isRestoring, setIsRestoring] = useState<boolean>(false);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
+
+  const [syncStatus, setSyncStatus] = useState<BillingSyncStatus>('IDLE');
+  const [syncedSessionKey, setSyncedSessionKey] = useState<string | null>(null);
+  const syncStatusRef = useRef<BillingSyncStatus>('IDLE');
+  const syncedSessionKeyRef = useRef<string | null>(null);
 
   const [billingError, setBillingError] = useState<BillingErrorState | null>(null);
   const [hasPendingRetry, setHasPendingRetry] = useState<boolean>(false);
@@ -90,12 +105,42 @@ function useBillingInternal() {
   // Riferimento al timer one-shot per il controllo di rinnovo programmato su expiresAt.
   const scheduledRenewalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Timer e contatore per retry limitati (max 2: 2s, 5s) su errori transitori della prima sync della sessione.
+  const syncRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const syncRetryCountRef = useRef<number>(0);
+
   const clearScheduledRenewalTimer = useCallback(() => {
     if (scheduledRenewalTimerRef.current !== null) {
       clearTimeout(scheduledRenewalTimerRef.current);
       scheduledRenewalTimerRef.current = null;
     }
   }, []);
+
+  const clearSyncRetryTimer = useCallback(() => {
+    if (syncRetryTimerRef.current !== null) {
+      clearTimeout(syncRetryTimerRef.current);
+      syncRetryTimerRef.current = null;
+    }
+  }, []);
+
+  const commitSyncState = useCallback(
+    (status: BillingSyncStatus, sessionSnapshot: string, executionId: number) => {
+      if (
+        getActiveSessionKey() === sessionSnapshot &&
+        syncExecutionIdRef.current === executionId
+      ) {
+        syncStatusRef.current = status;
+        syncedSessionKeyRef.current = sessionSnapshot;
+        setSyncStatus(status);
+        setSyncedSessionKey(sessionSnapshot);
+        if (status === 'EMPTY' || status === 'NO_MATCHING_SKU' || status === 'VERIFIED_PREMIUM') {
+          syncRetryCountRef.current = 0;
+          clearSyncRetryTimer();
+        }
+      }
+    },
+    [clearSyncRetryTimer, getActiveSessionKey],
+  );
 
   // Monitoraggio del cambio sessione per invalidare immediatamente lo stato volatile (logout/cambio utente).
   const currentSessionKey = getActiveSessionKey();
@@ -107,6 +152,8 @@ function useBillingInternal() {
       syncExecutionIdRef.current += 1;
       sessionManagerRef.current.onSessionChange(currentSessionKey);
       clearScheduledRenewalTimer();
+      clearSyncRetryTimer();
+      syncRetryCountRef.current = 0;
       pendingRetryRef.current = null;
       setHasPendingRetry(false);
       inFlightTokensRef.current.clear();
@@ -116,10 +163,14 @@ function useBillingInternal() {
       isVerifyingRef.current = false;
       isSyncingRef.current = false;
       setIsSyncing(false);
+      syncStatusRef.current = 'IDLE';
+      syncedSessionKeyRef.current = null;
+      setSyncStatus('IDLE');
+      setSyncedSessionKey(null);
       setIsRestoring(false);
       setBillingError(null);
     }
-  }, [clearScheduledRenewalTimer, currentSessionKey]);
+  }, [clearScheduledRenewalTimer, clearSyncRetryTimer, currentSessionKey]);
 
   /**
    * Recupera i dettagli dell'abbonamento e il prezzo aggiornato da Google Play.
@@ -216,6 +267,12 @@ function useBillingInternal() {
           pendingRetryRef.current = null;
           setHasPendingRetry(false);
           setBillingError(null);
+          if (getActiveSessionKey() === sessionKeySnapshot) {
+            syncStatusRef.current = 'VERIFIED_PREMIUM';
+            syncedSessionKeyRef.current = sessionKeySnapshot;
+            setSyncStatus('VERIFIED_PREMIUM');
+            setSyncedSessionKey(sessionKeySnapshot);
+          }
           return true;
         }
         inFlightTokensRef.current.delete(trimmedToken);
@@ -365,11 +422,12 @@ function useBillingInternal() {
     });
 
     return () => {
+      clearSyncRetryTimer();
       unsubscribeUpdated();
       unsubscribeError();
       void endBillingConnection();
     };
-  }, [getActiveSessionKey, loadProductDetails, verifyPurchaseToken]);
+  }, [clearSyncRetryTimer, getActiveSessionKey, loadProductDetails, verifyPurchaseToken]);
 
   /**
    * Avvia l'acquisto dell'abbonamento mensile.
@@ -598,8 +656,10 @@ function useBillingInternal() {
       return false;
     }
 
-    // 2. Protezione grant permanente: mai declassare o sovrascrivere DEVELOPER / TESTER
-    const isPermanentGrant = Boolean(plan?.isPermanent || plan?.origin === 'GRANT');
+    // 2. Protezione grant permanente: mai declassare o sovrascrivere DEVELOPER / TESTER / COLLABORATOR
+    const isPermanentGrant = Boolean(
+      plan?.isPermanent || plan?.origin === 'GRANT' || plan?.grantType != null,
+    );
     if (isPermanentGrant) {
       return false;
     }
@@ -614,22 +674,80 @@ function useBillingInternal() {
       return false;
     }
 
+    clearSyncRetryTimer();
+
     // 4. Stato del piano attuale prima della chiamata di rete
     const isPlanActiveBefore = Boolean(plan?.isPremium && plan?.subscriptionStatus === 'ACTIVE');
 
+    const isAlreadyConfirmedFreeForSession =
+      syncedSessionKeyRef.current === sessionKey &&
+      (syncStatusRef.current === 'EMPTY' || syncStatusRef.current === 'NO_MATCHING_SKU');
+
+    const scheduleInitialSyncRetry = (targetSessionKey: string, targetExecutionId: number) => {
+      if (isAlreadyConfirmedFreeForSession) {
+        return;
+      }
+      if (syncRetryCountRef.current >= 2) {
+        return;
+      }
+      if (
+        getActiveSessionKey() !== targetSessionKey ||
+        syncExecutionIdRef.current !== targetExecutionId
+      ) {
+        return;
+      }
+      const nextAttempt = syncRetryCountRef.current + 1;
+      syncRetryCountRef.current = nextAttempt;
+      const delayMs = nextAttempt === 1 ? 2000 : 5000;
+
+      clearSyncRetryTimer();
+      syncRetryTimerRef.current = setTimeout(() => {
+        syncRetryTimerRef.current = null;
+        if (
+          getActiveSessionKey() !== targetSessionKey ||
+          syncExecutionIdRef.current !== targetExecutionId
+        ) {
+          return;
+        }
+        const latestPlan = planRef.current;
+        if (
+          latestPlan?.isPermanent ||
+          latestPlan?.origin === 'GRANT' ||
+          latestPlan?.grantType != null
+        ) {
+          return;
+        }
+        void syncActivePurchasesSilentlyRef.current();
+      }, delayMs);
+    };
+
     isSyncingRef.current = true;
     setIsSyncing(true);
+    // Solo la prima sincronizzazione della sessione (o una sync non ancora confermata Free)
+    // imposta SYNCING bloccando gli annunci. Una ri-verifica silenziosa in background
+    // su sessione già confermata Free mantiene temporaneamente lo stato precedente fino all'esito.
+    if (!isAlreadyConfirmedFreeForSession) {
+      syncStatusRef.current = 'SYNCING';
+      setSyncStatus('SYNCING');
+    }
     const executionId = ++syncExecutionIdRef.current;
     try {
       const result = await fetchAvailablePurchases();
 
       // Controllo isolamento sessione: se durante la chiamata asincrona allo store la sessione è cambiata, esci
-      if (getActiveSessionKey() !== sessionKey) {
+      if (getActiveSessionKey() !== sessionKey || syncExecutionIdRef.current !== executionId) {
         return false;
       }
 
       // 1. Errori tecnici o store non raggiungibile: non provocare mai downgrade
-      if (result.status === 'UNAVAILABLE' || result.status === 'ERROR') {
+      if (result.status === 'UNAVAILABLE') {
+        commitSyncState('UNAVAILABLE', sessionKey, executionId);
+        scheduleInitialSyncRetry(sessionKey, executionId);
+        return false;
+      }
+      if (result.status === 'ERROR') {
+        commitSyncState('ERROR', sessionKey, executionId);
+        scheduleInitialSyncRetry(sessionKey, executionId);
         return false;
       }
 
@@ -647,6 +765,7 @@ function useBillingInternal() {
       if (result.status === 'EMPTY') {
         // Step 2.1: Se expiresAt non è ancora superato (es. rinnovo cancellato ma periodo pagato in corso), mantieni il piano
         if (!isCurrentlyExpired) {
+          commitSyncState('EMPTY', sessionKey, executionId);
           return false;
         }
 
@@ -654,9 +773,11 @@ function useBillingInternal() {
         // solo se appartiene alla sessione e non è superata da verifiche più recenti
         try {
           await refreshPlan({ allowDowngrade: true });
+          commitSyncState('EMPTY', sessionKey, executionId);
         } catch (refreshErr) {
           // Step 2.3: Se il backend restituisce errore, mantieni temporaneamente il piano e riprova al prossimo evento
           console.warn('[useBilling] syncActivePurchasesSilently: errore verifica backend su store vuoto:', refreshErr);
+          commitSyncState('ERROR', sessionKey, executionId);
         }
         return false;
       }
@@ -678,9 +799,13 @@ function useBillingInternal() {
         if (isCurrentlyExpired) {
           try {
             await refreshPlan({ allowDowngrade: true });
+            commitSyncState('NO_MATCHING_SKU', sessionKey, executionId);
           } catch (refreshErr) {
             console.warn('[useBilling] syncActivePurchasesSilently: errore verifica backend su SKU non trovato:', refreshErr);
+            commitSyncState('ERROR', sessionKey, executionId);
           }
+        } else {
+          commitSyncState('NO_MATCHING_SKU', sessionKey, executionId);
         }
         return false;
       }
@@ -690,6 +815,7 @@ function useBillingInternal() {
       // Prevenzione verifiche duplicate: se il piano locale è già Premium ATTIVO, non scaduto
       // E questo specifico token è già stato verificato con successo, non risollecitiamo il backend.
       if (isCurrentlyActive && !isCurrentlyExpired && verifiedTokensRef.current.has(trimmedToken)) {
+        commitSyncState('VERIFIED_PREMIUM', sessionKey, executionId);
         return false;
       }
 
@@ -703,9 +829,17 @@ function useBillingInternal() {
         return false;
       }
 
-      return await verifyPurchaseToken(trimmedToken, sessionKey, true);
+      const verified = await verifyPurchaseToken(trimmedToken, sessionKey, true);
+      if (verified) {
+        commitSyncState('VERIFIED_PREMIUM', sessionKey, executionId);
+      } else {
+        commitSyncState('PURCHASE_UNVERIFIED', sessionKey, executionId);
+      }
+      return verified;
     } catch (err) {
       console.warn('[useBilling] syncActivePurchasesSilently: errore durante la sincronizzazione automatica:', err);
+      commitSyncState('ERROR', sessionKey, executionId);
+      scheduleInitialSyncRetry(sessionKey, executionId);
       return false;
     } finally {
       // Rilascia il lock SOLO SE questa esecuzione è ancora quella corrente e non è stata invalidata da un cambio sessione
@@ -715,10 +849,13 @@ function useBillingInternal() {
       }
     }
   }, [
+    clearSyncRetryTimer,
+    commitSyncState,
     getActiveSessionKey,
     isPurchasing,
     isVerifying,
     plan?.expiresAt,
+    plan?.grantType,
     plan?.isPermanent,
     plan?.isPremium,
     plan?.origin,
@@ -846,6 +983,8 @@ function useBillingInternal() {
     isVerifying,
     isRestoring,
     isSyncing,
+    syncStatus,
+    syncedSessionKey,
     hasPendingRetry,
     billingError,
     buySubscription,
