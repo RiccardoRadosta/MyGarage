@@ -18,18 +18,34 @@ import {
   DeleteAccountRequest,
   DeleteAccountResponse,
   GoogleLoginRequest,
+  RegisterRequest,
   UpdateMaintenanceRequest,
   UpdateVehicleRequest,
   VerifyGooglePurchaseRequest,
 } from './contracts';
+import { LegalConsentsPayload } from '../../constants/legal';
 
 const jsonBody = (value: unknown) => JSON.stringify(value);
 
 export const authApi = {
-  async register(name: string, email: string, password: string) {
+  async register(
+    name: string,
+    email: string,
+    password: string,
+    consents: LegalConsentsPayload,
+  ) {
+    const payload: RegisterRequest = {
+      name,
+      email,
+      password,
+      acceptedTerms: consents.acceptedTerms,
+      acceptedPrivacy: consents.acceptedPrivacy,
+      termsVersion: consents.termsVersion,
+      privacyVersion: consents.privacyVersion,
+    };
     const result = await apiClient.request<ApiTokens>('/api/v1/auth/register', {
       method: 'POST',
-      body: jsonBody({ name, email, password }),
+      body: jsonBody(payload),
     }, false);
     await apiClient.setTokens(result.accessToken, result.refreshToken);
     return result;
@@ -44,8 +60,16 @@ export const authApi = {
     return result;
   },
 
-  async googleLogin(idToken: string) {
-    const payload: GoogleLoginRequest = { idToken };
+  async googleLogin(idToken: string, consents?: LegalConsentsPayload) {
+    const payload: GoogleLoginRequest = consents
+      ? {
+          idToken,
+          acceptedTerms: consents.acceptedTerms,
+          acceptedPrivacy: consents.acceptedPrivacy,
+          termsVersion: consents.termsVersion,
+          privacyVersion: consents.privacyVersion,
+        }
+      : { idToken };
     const result = await apiClient.request<ApiTokens>('/api/v1/auth/google', {
       method: 'POST',
       body: jsonBody(payload),

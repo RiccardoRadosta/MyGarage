@@ -18,10 +18,16 @@ export const initGoogleSignIn = (): void => {
 };
 
 export type GoogleSignInResult =
-  | { success: true; idToken: string }
+  | { success: true; idToken: string; email: string | null }
   | { success: false; cancelled: true };
 
-export const signInWithGoogle = async (): Promise<GoogleSignInResult> => {
+export type SignInWithGoogleOptions = {
+  requireFreshAccountSelection?: boolean;
+};
+
+export const signInWithGoogle = async (
+  options?: SignInWithGoogleOptions,
+): Promise<GoogleSignInResult> => {
   const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
   if (!webClientId) {
     throw new Error('Google Client ID non configurato. Imposta EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID.');
@@ -33,7 +39,12 @@ export const signInWithGoogle = async (): Promise<GoogleSignInResult> => {
 
   // Assicura che non rimanga un account precedentemente selezionato in cache,
   // così da mostrare sempre il selettore account Google a ogni tentativo
-  await signOutGoogle();
+  const signedOut = await signOutGoogle();
+  if (!signedOut && options?.requireFreshAccountSelection) {
+    throw new Error(
+      'Impossibile disconnettere la sessione Google precedente prima della ri-autenticazione. Riprova.',
+    );
+  }
 
   try {
     const response = await GoogleSignin.signIn();
@@ -48,7 +59,8 @@ export const signInWithGoogle = async (): Promise<GoogleSignInResult> => {
         await signOutGoogle();
         throw new Error('Token Google mancante nella risposta del dispositivo.');
       }
-      return { success: true, idToken };
+      const email = response.data.user?.email?.trim() || null;
+      return { success: true, idToken, email };
     }
 
     return { success: false, cancelled: true };
@@ -69,11 +81,18 @@ export const signInWithGoogle = async (): Promise<GoogleSignInResult> => {
   }
 };
 
-export const signOutGoogle = async (): Promise<void> => {
+export const signOutGoogle = async (): Promise<boolean> => {
   try {
     initGoogleSignIn();
     await GoogleSignin.signOut();
-  } catch {
-    // Non bloccare se non c'era una sessione Google attiva
+    return true;
+  } catch (error) {
+    if (__DEV__) {
+      console.warn(
+        '[GoogleAuth] GoogleSignin.signOut non riuscito:',
+        error instanceof Error ? error.name : 'UnknownError',
+      );
+    }
+    return false;
   }
 };

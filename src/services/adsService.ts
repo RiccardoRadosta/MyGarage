@@ -30,7 +30,6 @@ const INITIAL_STATE: AdsServiceState = {
 };
 
 let currentState: AdsServiceState = { ...INITIAL_STATE };
-let prefetchPromise: Promise<AdsServiceState> | null = null;
 let initializationPromise: Promise<AdsServiceState> | null = null;
 let hasCompletedPrefetch = false;
 const listeners = new Set<(state: AdsServiceState) => void>();
@@ -77,69 +76,15 @@ export function getBannerAdUnitId(): string {
 }
 
 /**
- * Pre-riscalda silenziosamente UMP all'avvio dell'app (in parallelo a font e sessione).
- * - Esegue solo AdsConsent.requestInfoUpdate() senza mostrare alcun modulo visivo.
- * - Se canRequestAds === true e il consenso non è REQUIRED, inizializza subito MobileAds in background.
- * - Se il consenso è REQUIRED, si ferma senza mostrare il form (demandando a initializeAdsWithConsent
- *   soltanto se useShouldShowAds() conferma che l'utente è Free).
+ * Avvia il flusso UMP all'avvio dell'app (in parallelo a font e sessione),
+ * indipendentemente da Billing e da shouldShowAds.
+ * - Aggiorna lo stato del consenso UMP (`requestInfoUpdate` + `getConsentInfo`).
+ * - Mostra il modulo GDPR tramite `loadAndShowConsentFormIfRequired()` solo se richiesto.
+ * - Inizializza `MobileAds` se `canRequestAds === true`.
  * - Idempotente e protetta contro chiamate concorrenti (es. React Strict Mode).
  */
 export async function prefetchAdsAtStartup(): Promise<AdsServiceState> {
-  if (Platform.OS !== 'android' && Platform.OS !== 'ios') {
-    return currentState;
-  }
-
-  if (currentState.isInitialized || hasCompletedPrefetch) {
-    return currentState;
-  }
-
-  if (initializationPromise) {
-    return initializationPromise;
-  }
-
-  if (prefetchPromise) {
-    return prefetchPromise;
-  }
-
-  prefetchPromise = (async () => {
-    try {
-      const consentInfo = await AdsConsent.requestInfoUpdate();
-      const canRequest = Boolean(consentInfo.canRequestAds);
-      const privacyRequired =
-        consentInfo.privacyOptionsRequirementStatus ===
-        AdsConsentPrivacyOptionsRequirementStatus.REQUIRED;
-
-      updateState({
-        canRequestAds: canRequest,
-        privacyOptionsRequired: privacyRequired,
-        consentStatus: consentInfo.status,
-      });
-
-      hasCompletedPrefetch = true;
-
-      if (canRequest && consentInfo.status !== AdsConsentStatus.REQUIRED && !currentState.isInitialized) {
-        await MobileAds().initialize();
-        return updateState({
-          isInitialized: true,
-          error: null,
-        });
-      }
-
-      return currentState;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Errore prefetch UMP/AdMob';
-      console.warn('[adsService] Prefetch UMP/AdMob all\'avvio non riuscito:', message);
-      // Strategia fail-closed senza bloccare eventuale tentativo successivo dopo login/focus
-      return updateState({
-        isInitialized: false,
-        canRequestAds: false,
-      });
-    } finally {
-      prefetchPromise = null;
-    }
-  })();
-
-  return prefetchPromise;
+  return initializeAdsWithConsent();
 }
 
 /**
@@ -164,47 +109,49 @@ export async function initializeAdsWithConsent(): Promise<AdsServiceState> {
     updateState({ isInitializing: true, error: null });
 
     try {
-      if (prefetchPromise) {
-        await prefetchPromise;
-        if (currentState.isInitialized && currentState.canRequestAds) {
-          return updateState({
-            isInitializing: false,
-            error: null,
-          });
-        }
-      }
-
-      // 1. Aggiorna le informazioni sul consenso UMP se non ancora note
+      // 1. Aggiorna le informazioni sul consenso UMP se non ancora note o in caso di precedente errore
       if (!hasCompletedPrefetch || currentState.consentStatus === AdsConsentStatus.UNKNOWN) {
-        await AdsConsent.requestInfoUpdate();
+        const updatedInfo = await AdsConsent.requestInfoUpdate();
         hasCompletedPrefetch = true;
+        updateState({
+          canRequestAds: Boolean(updatedInfo.canRequestAds),
+          privacyOptionsRequired:
+            updatedInfo.privacyOptionsRequirementStatus ===
+            AdsConsentPrivacyOptionsRequirementStatus.REQUIRED,
+          consentStatus: updatedInfo.status,
+        });
       }
 
-      // 2. Mostra il modulo di consenso solo se necessario (evita di ripetere UMP se già risolto)
-      const needsConsentCheck =
-        !currentState.canRequestAds ||
-        currentState.consentStatus === AdsConsentStatus.REQUIRED ||
-        currentState.consentStatus === AdsConsentStatus.UNKNOWN;
+      // 2. Recupera lo stato aggiornato del consenso
+      let consentInfo = await AdsConsent.getConsentInfo();
+      updateState({
+        canRequestAds: Boolean(consentInfo.canRequestAds),
+        privacyOptionsRequired:
+          consentInfo.privacyOptionsRequirementStatus ===
+          AdsConsentPrivacyOptionsRequirementStatus.REQUIRED,
+        consentStatus: consentInfo.status,
+      });
 
-      let canRequest = currentState.canRequestAds;
+      // 3. Mostra il modulo di consenso solo se necessario (evita di ripetere UMP se già risolto)
+      const needsConsentCheck =
+        !consentInfo.canRequestAds ||
+        consentInfo.status === AdsConsentStatus.REQUIRED ||
+        consentInfo.status === AdsConsentStatus.UNKNOWN;
 
       if (needsConsentCheck) {
-        const consentInfo = await AdsConsent.loadAndShowConsentFormIfRequired();
-
-        canRequest = Boolean(consentInfo.canRequestAds);
-        const privacyRequired =
-          consentInfo.privacyOptionsRequirementStatus ===
-          AdsConsentPrivacyOptionsRequirementStatus.REQUIRED;
+        consentInfo = await AdsConsent.loadAndShowConsentFormIfRequired();
 
         updateState({
-          canRequestAds: canRequest,
-          privacyOptionsRequired: privacyRequired,
+          canRequestAds: Boolean(consentInfo.canRequestAds),
+          privacyOptionsRequired:
+            consentInfo.privacyOptionsRequirementStatus ===
+            AdsConsentPrivacyOptionsRequirementStatus.REQUIRED,
           consentStatus: consentInfo.status,
         });
       }
 
-      // 3. Inizializza l'SDK AdMob SOLO dopo il completamento UMP e se consentito
-      if (!canRequest) {
+      // 4. Inizializza l'SDK AdMob SOLO dopo il completamento UMP e se consentito
+      if (!consentInfo.canRequestAds) {
         return updateState({
           isInitialized: false,
           isInitializing: false,

@@ -105,7 +105,8 @@ function useBillingInternal() {
   // Riferimento al timer one-shot per il controllo di rinnovo programmato su expiresAt.
   const scheduledRenewalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Timer e contatore per retry limitati (max 2: 2s, 5s) su errori transitori della prima sync della sessione.
+  // Timer e contatore per retry con backoff progressivo in foreground su errori transitori della sync iniziale.
+  const INITIAL_SYNC_RETRY_DELAYS_MS = [2000, 5000, 15000, 30000, 60000] as const;
   const syncRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const syncRetryCountRef = useRef<number>(0);
 
@@ -687,7 +688,10 @@ function useBillingInternal() {
       if (isAlreadyConfirmedFreeForSession) {
         return;
       }
-      if (syncRetryCountRef.current >= 2) {
+      if (AppState.currentState !== 'active') {
+        return;
+      }
+      if (syncRetryCountRef.current >= INITIAL_SYNC_RETRY_DELAYS_MS.length) {
         return;
       }
       if (
@@ -696,13 +700,15 @@ function useBillingInternal() {
       ) {
         return;
       }
-      const nextAttempt = syncRetryCountRef.current + 1;
-      syncRetryCountRef.current = nextAttempt;
-      const delayMs = nextAttempt === 1 ? 2000 : 5000;
+      const delayMs = INITIAL_SYNC_RETRY_DELAYS_MS[syncRetryCountRef.current];
+      syncRetryCountRef.current += 1;
 
       clearSyncRetryTimer();
       syncRetryTimerRef.current = setTimeout(() => {
         syncRetryTimerRef.current = null;
+        if (AppState.currentState !== 'active') {
+          return;
+        }
         if (
           getActiveSessionKey() !== targetSessionKey ||
           syncExecutionIdRef.current !== targetExecutionId
@@ -881,18 +887,33 @@ function useBillingInternal() {
   // Trigger automatico 3: Quando l'app torna in primo piano (AppState -> active)
   useEffect(() => {
     const handleAppStateChange = (nextAppState: AppStateStatus) => {
-      if (nextAppState === 'active') {
-        if (user && getActiveSessionKey()) {
-          void syncActivePurchasesSilentlyRef.current();
+      if (nextAppState !== 'active') {
+        clearSyncRetryTimer();
+        return;
+      }
+
+      const activeSessionKey = getActiveSessionKey();
+      if (user && activeSessionKey) {
+        const isDefinitiveForSession =
+          syncedSessionKeyRef.current === activeSessionKey &&
+          (syncStatusRef.current === 'EMPTY' ||
+            syncStatusRef.current === 'NO_MATCHING_SKU' ||
+            syncStatusRef.current === 'VERIFIED_PREMIUM');
+
+        if (!isDefinitiveForSession) {
+          clearSyncRetryTimer();
+          syncRetryCountRef.current = 0;
         }
+        void syncActivePurchasesSilentlyRef.current();
       }
     };
 
     const subscription = AppState.addEventListener('change', handleAppStateChange);
     return () => {
+      clearSyncRetryTimer();
       subscription.remove();
     };
-  }, [user?.id, getActiveSessionKey]);
+  }, [clearSyncRetryTimer, getActiveSessionKey, user?.id]);
 
   // Trigger automatico 4: Timer one-shot programmato su plan.expiresAt.
   // Gestisce anche scadenze a lungo termine suddividendo il tempo in chunk compatibili con setTimeout (2^31 - 1 ms).

@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Eye, EyeOff, Lock, Mail, User } from 'lucide-react-native';
 import { TextInput } from 'react-native-paper';
@@ -12,25 +13,91 @@ import { AppColors, appRadius, appShadows, appSpacing, appTypography } from '../
 import { useAppColors } from '../../theme/ThemeContext';
 import { ApiError, apiClient } from '../../services/api/ApiClient';
 import { GoogleSignInButton } from '../../components/auth/GoogleSignInButton';
+import { LegalConsentsField } from '../../components/auth/LegalConsentsField';
+import { buildAcceptedLegalConsents } from '../../constants/legal';
 import { signInWithGoogle } from '../../services/googleAuth';
 
 type Props = NativeStackScreenProps<any>;
 
-export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
-  const { register, loginWithGoogle } = useApp();
+export const RegisterScreen: React.FC<Props> = ({ navigation, route }) => {
+  const { register, loginWithGoogle, isAuthenticated, sessionOrigin } = useApp();
   const colors = useAppColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
+
+  const routePendingToken =
+    typeof route?.params?.pendingGoogleIdToken === 'string' && route.params.pendingGoogleIdToken.trim()
+      ? route.params.pendingGoogleIdToken
+      : null;
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
+  const [pendingGoogleIdToken, setPendingGoogleIdToken] = useState<string | null>(routePendingToken);
+  const pendingGoogleIdTokenRef = useRef<string | null>(routePendingToken);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false);
+  const isWaitingForSessionGate = isAuthenticated;
+  const isRegisterBusy = isSubmitting || (isWaitingForSessionGate && sessionOrigin === 'REGISTER');
+  const isGoogleBusy =
+    isGoogleSubmitting || (isWaitingForSessionGate && sessionOrigin === 'GOOGLE_LOGIN');
+  const isAnyBusy = isSubmitting || isGoogleSubmitting || isWaitingForSessionGate;
+
+  useEffect(() => {
+    navigation.setOptions({ gestureEnabled: !isAnyBusy });
+
+    if (!isAnyBusy) {
+      return undefined;
+    }
+
+    const unsubscribeBeforeRemove = navigation.addListener('beforeRemove', (event) => {
+      event.preventDefault();
+    });
+
+    return () => {
+      unsubscribeBeforeRemove();
+    };
+  }, [isAnyBusy, navigation]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!isAnyBusy) {
+        return undefined;
+      }
+
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
+      return () => {
+        subscription.remove();
+      };
+    }, [isAnyBusy]),
+  );
   const [dialog, setDialog] = useState<{ title: string; message: string } | null>(null);
-  const [errors, setErrors] = useState<{ name?: string; email?: string; password?: string; confirmPassword?: string }>({});
+  const [errors, setErrors] = useState<{
+    name?: string;
+    email?: string;
+    password?: string;
+    confirmPassword?: string;
+    acceptedTerms?: string;
+    acceptedPrivacy?: string;
+  }>({});
+
+  useEffect(() => {
+    if (routePendingToken) {
+      pendingGoogleIdTokenRef.current = routePendingToken;
+      setPendingGoogleIdToken(routePendingToken);
+    }
+  }, [routePendingToken]);
+
+  useEffect(() => {
+    return () => {
+      pendingGoogleIdTokenRef.current = null;
+      setPendingGoogleIdToken(null);
+    };
+  }, []);
 
   const inputTheme = useMemo(
     () => ({
@@ -46,7 +113,22 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
     [colors],
   );
 
+  const clearPendingGoogleToken = (targetToken: string | null) => {
+    if (!targetToken) {
+      return;
+    }
+    if (pendingGoogleIdTokenRef.current === targetToken) {
+      pendingGoogleIdTokenRef.current = null;
+      setPendingGoogleIdToken(null);
+    }
+    if (route?.params?.pendingGoogleIdToken === targetToken) {
+      navigation.setParams({ pendingGoogleIdToken: undefined });
+    }
+  };
+
   const handleBack = () => {
+    if (isAnyBusy) return;
+    clearPendingGoogleToken(pendingGoogleIdTokenRef.current);
     if (navigation.canGoBack()) {
       navigation.goBack();
     } else {
@@ -54,8 +136,22 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
     }
   };
 
+  const validateLegalConsents = (): boolean => {
+    const termsErr = acceptedTerms ? undefined : 'Accetta i Termini di servizio per continuare.';
+    const privacyErr = acceptedPrivacy
+      ? undefined
+      : "Conferma la presa visione dell'Informativa Privacy per continuare.";
+    setErrors((prev) => ({
+      ...prev,
+      acceptedTerms: termsErr,
+      acceptedPrivacy: privacyErr,
+    }));
+    return !termsErr && !privacyErr;
+  };
+
   const handleRegister = async () => {
-    if (isSubmitting || isGoogleSubmitting) return;
+    if (isAnyBusy) return;
+    const tokenAtStart = pendingGoogleIdTokenRef.current;
     const nextErrors: typeof errors = {};
     if (!name.trim()) nextErrors.name = 'Inserisci il tuo nome.';
     if (!email.trim()) nextErrors.email = 'Inserisci una email valida.';
@@ -65,17 +161,22 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
       nextErrors.password = `La password deve avere almeno ${minimumPasswordLength} caratteri.`;
     }
     if (confirmPassword !== password) nextErrors.confirmPassword = 'Le password non coincidono.';
+    if (!acceptedTerms) nextErrors.acceptedTerms = 'Accetta i Termini di servizio per continuare.';
+    if (!acceptedPrivacy) {
+      nextErrors.acceptedPrivacy = "Conferma la presa visione dell'Informativa Privacy per continuare.";
+    }
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
     setIsSubmitting(true);
     try {
-      const ok = await register(name, email, password, confirmPassword);
+      const ok = await register(name, email, password, confirmPassword, buildAcceptedLegalConsents());
       if (!ok) {
         setDialog({ title: 'Registrazione non completata', message: 'Controlla i campi e prova di nuovo.' });
         return;
       }
+      clearPendingGoogleToken(tokenAtStart);
     } catch (error) {
       setDialog({ title: 'Registrazione non completata', message: error instanceof Error ? error.message : 'Riprova tra poco.' });
     } finally {
@@ -84,22 +185,44 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   const handleGoogleLogin = async () => {
-    if (isSubmitting || isGoogleSubmitting) return;
+    if (isAnyBusy) return;
+    if (!validateLegalConsents()) {
+      return;
+    }
+
     setIsGoogleSubmitting(true);
+    let idToken: string | null = pendingGoogleIdTokenRef.current;
     try {
-      const result = await signInWithGoogle();
-      if (!result.success && result.cancelled) {
-        return;
-      }
-      if (result.success) {
-        const ok = await loginWithGoogle(result.idToken);
-        if (!ok) {
-          setDialog({ title: 'Registrazione non completata', message: 'Impossibile completare la registrazione con Google. Riprova.' });
+      if (!idToken) {
+        const result = await signInWithGoogle();
+        if (!result.success && result.cancelled) {
+          return;
+        }
+        if (result.success) {
+          idToken = result.idToken;
+          pendingGoogleIdTokenRef.current = idToken;
+          setPendingGoogleIdToken(idToken);
         }
       }
+
+      if (!idToken) {
+        return;
+      }
+
+      const ok = await loginWithGoogle(idToken, buildAcceptedLegalConsents());
+      if (!ok) {
+        setDialog({ title: 'Registrazione non completata', message: 'Impossibile completare la registrazione con Google. Riprova.' });
+        return;
+      }
+      clearPendingGoogleToken(idToken);
     } catch (error) {
       if (error instanceof ApiError) {
+        if (error.code === 'LEGAL_CONSENT_REQUIRED') {
+          validateLegalConsents();
+          return;
+        }
         if (error.status === 409) {
+          clearPendingGoogleToken(idToken);
           setDialog({
             title: 'Account già registrato',
             message: 'Esiste già un account registrato con questa email. Accedi utilizzando email e password oppure riprova con un altro account Google.',
@@ -107,6 +230,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
           return;
         }
         if (error.status === 401) {
+          clearPendingGoogleToken(idToken);
           setDialog({
             title: 'Accesso non riuscito',
             message: 'Token Google non valido, scaduto o audience non riconosciuta.',
@@ -133,10 +257,16 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
       </View>
 
       <View style={styles.formCard}>
+        {pendingGoogleIdToken ? (
+          <Text style={styles.pendingGoogleHint}>
+            Account Google autenticato. Accetta i consensi qui sotto e premi Continua con Google per completare la registrazione.
+          </Text>
+        ) : null}
+
         <GoogleSignInButton
           onPress={handleGoogleLogin}
-          loading={isGoogleSubmitting}
-          disabled={isSubmitting || isGoogleSubmitting}
+          loading={isGoogleBusy}
+          disabled={isAnyBusy}
         />
 
         <View style={styles.dividerRow}>
@@ -155,7 +285,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
               if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
             }}
             error={!!errors.name}
-            editable={!isSubmitting && !isGoogleSubmitting}
+            editable={!isAnyBusy}
             theme={inputTheme}
             style={styles.fieldInput}
             left={<TextInput.Icon icon={() => <User size={18} color={colors.primary} strokeWidth={2} />} />}
@@ -176,7 +306,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
             autoCapitalize="none"
             autoCorrect={false}
             error={!!errors.email}
-            editable={!isSubmitting && !isGoogleSubmitting}
+            editable={!isAnyBusy}
             theme={inputTheme}
             style={styles.fieldInput}
             left={<TextInput.Icon icon={() => <Mail size={18} color={colors.primary} strokeWidth={2} />} />}
@@ -195,7 +325,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
             }}
             secureTextEntry={!showPassword}
             error={!!errors.password}
-            editable={!isSubmitting && !isGoogleSubmitting}
+            editable={!isAnyBusy}
             theme={inputTheme}
             style={styles.fieldInput}
             left={<TextInput.Icon icon={() => <Lock size={18} color={colors.primary} strokeWidth={2} />} />}
@@ -223,7 +353,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
             }}
             secureTextEntry={!showConfirmPassword}
             error={!!errors.confirmPassword}
-            editable={!isSubmitting && !isGoogleSubmitting}
+            editable={!isAnyBusy}
             theme={inputTheme}
             style={styles.fieldInput}
             left={<TextInput.Icon icon={() => <Lock size={18} color={colors.primary} strokeWidth={2} />} />}
@@ -240,11 +370,27 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
           {errors.confirmPassword ? <Text style={styles.errorText}>{errors.confirmPassword}</Text> : null}
         </View>
 
+        <LegalConsentsField
+          acceptedTerms={acceptedTerms}
+          acceptedPrivacy={acceptedPrivacy}
+          onToggleTerms={() => {
+            setAcceptedTerms((prev) => !prev);
+            if (errors.acceptedTerms) setErrors((prev) => ({ ...prev, acceptedTerms: undefined }));
+          }}
+          onTogglePrivacy={() => {
+            setAcceptedPrivacy((prev) => !prev);
+            if (errors.acceptedPrivacy) setErrors((prev) => ({ ...prev, acceptedPrivacy: undefined }));
+          }}
+          termsError={errors.acceptedTerms}
+          privacyError={errors.acceptedPrivacy}
+          disabled={isAnyBusy}
+        />
+
         <ActionButton
           title="Registrati"
-          loading={isSubmitting}
+          loading={isRegisterBusy}
           loadingTitle="Creazione account..."
-          disabled={isSubmitting || isGoogleSubmitting}
+          disabled={isAnyBusy}
           onPress={handleRegister}
           fullWidth
           style={styles.button}
@@ -321,6 +467,14 @@ const createStyles = (colors: AppColors) =>
     },
     fieldInput: {
       backgroundColor: colors.card,
+    },
+    pendingGoogleHint: {
+      ...appTypography.caption,
+      color: colors.primary,
+      fontSize: 12,
+      lineHeight: 17,
+      fontFamily: 'Manrope_600SemiBold',
+      marginBottom: appSpacing.xs,
     },
     errorText: {
       color: colors.danger,

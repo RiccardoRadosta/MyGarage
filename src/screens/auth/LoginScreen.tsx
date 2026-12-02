@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Eye, EyeOff, Lock, Mail } from 'lucide-react-native';
 import { TextInput } from 'react-native-paper';
@@ -17,7 +18,7 @@ import { signInWithGoogle } from '../../services/googleAuth';
 type Props = NativeStackScreenProps<any>;
 
 export const LoginScreen: React.FC<Props> = ({ navigation }) => {
-  const { login, loginWithGoogle } = useApp();
+  const { login, loginWithGoogle, isAuthenticated, sessionOrigin } = useApp();
   const colors = useAppColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -28,6 +29,41 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
   const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false);
   const [dialog, setDialog] = useState<{ title: string; message: string } | null>(null);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+
+  const isWaitingForSessionGate = isAuthenticated;
+  const isEmailBusy = isSubmitting || (isWaitingForSessionGate && sessionOrigin === 'LOGIN');
+  const isGoogleBusy =
+    isGoogleSubmitting || (isWaitingForSessionGate && sessionOrigin === 'GOOGLE_LOGIN');
+  const isAnyBusy = isSubmitting || isGoogleSubmitting || isWaitingForSessionGate;
+
+  useEffect(() => {
+    navigation.setOptions({ gestureEnabled: !isAnyBusy });
+
+    if (!isAnyBusy) {
+      return undefined;
+    }
+
+    const unsubscribeBeforeRemove = navigation.addListener('beforeRemove', (event) => {
+      event.preventDefault();
+    });
+
+    return () => {
+      unsubscribeBeforeRemove();
+    };
+  }, [isAnyBusy, navigation]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!isAnyBusy) {
+        return undefined;
+      }
+
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
+      return () => {
+        subscription.remove();
+      };
+    }, [isAnyBusy]),
+  );
 
   const inputTheme = useMemo(
     () => ({
@@ -44,6 +80,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
   );
 
   const handleBack = () => {
+    if (isAnyBusy) return;
     if (navigation.canGoBack()) {
       navigation.goBack();
     } else {
@@ -52,7 +89,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   const handleLogin = async () => {
-    if (isSubmitting || isGoogleSubmitting) return;
+    if (isAnyBusy) return;
     const nextErrors: typeof errors = {};
     if (!email.trim()) nextErrors.email = 'Inserisci la tua email.';
     if (!password.trim()) nextErrors.password = 'Inserisci la password.';
@@ -78,14 +115,16 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   const handleGoogleLogin = async () => {
-    if (isSubmitting || isGoogleSubmitting) return;
+    if (isAnyBusy) return;
     setIsGoogleSubmitting(true);
+    let pendingToken: string | null = null;
     try {
       const result = await signInWithGoogle();
       if (!result.success && result.cancelled) {
         return;
       }
       if (result.success) {
+        pendingToken = result.idToken;
         const ok = await loginWithGoogle(result.idToken);
         if (!ok) {
           setDialog({ title: 'Accesso non riuscito', message: 'Impossibile completare l\'accesso con Google. Riprova.' });
@@ -93,6 +132,14 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
       }
     } catch (error) {
       if (error instanceof ApiError) {
+        if (error.code === 'LEGAL_CONSENT_REQUIRED') {
+          if (pendingToken) {
+            navigation.navigate('Register', { pendingGoogleIdToken: pendingToken });
+          } else {
+            navigation.navigate('Register');
+          }
+          return;
+        }
         if (error.status === 409) {
           setDialog({
             title: 'Account già registrato',
@@ -129,8 +176,8 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
       <View style={styles.formCard}>
         <GoogleSignInButton
           onPress={handleGoogleLogin}
-          loading={isGoogleSubmitting}
-          disabled={isSubmitting || isGoogleSubmitting}
+          loading={isGoogleBusy}
+          disabled={isAnyBusy}
         />
 
         <View style={styles.dividerRow}>
@@ -152,7 +199,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
             autoCapitalize="none"
             autoCorrect={false}
             error={!!errors.email}
-            editable={!isSubmitting && !isGoogleSubmitting}
+            editable={!isAnyBusy}
             theme={inputTheme}
             style={styles.fieldInput}
             left={<TextInput.Icon icon={() => <Mail size={18} color={colors.primary} strokeWidth={2} />} />}
@@ -171,7 +218,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
             }}
             secureTextEntry={!showPassword}
             error={!!errors.password}
-            editable={!isSubmitting && !isGoogleSubmitting}
+            editable={!isAnyBusy}
             theme={inputTheme}
             style={styles.fieldInput}
             left={<TextInput.Icon icon={() => <Lock size={18} color={colors.primary} strokeWidth={2} />} />}
@@ -192,16 +239,16 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
           accessibilityRole="button"
           onPress={() => navigation.navigate('ForgotPassword')}
           style={styles.forgotPasswordPressable}
-          disabled={isSubmitting || isGoogleSubmitting}
+          disabled={isAnyBusy}
         >
           <Text style={styles.forgotPasswordText}>Password dimenticata?</Text>
         </Pressable>
 
         <ActionButton
           title="Accedi"
-          loading={isSubmitting}
+          loading={isEmailBusy}
           loadingTitle="Accesso in corso..."
-          disabled={isSubmitting || isGoogleSubmitting}
+          disabled={isAnyBusy}
           onPress={handleLogin}
           fullWidth
           style={styles.button}
@@ -210,7 +257,14 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
 
       <Text style={styles.footerText}>
         Non hai un account?{' '}
-        <Text style={styles.link} onPress={() => navigation.navigate('Register')}>
+        <Text
+          style={styles.link}
+          onPress={() => {
+            if (!isAnyBusy) {
+              navigation.navigate('Register');
+            }
+          }}
+        >
           Registrati
         </Text>
       </Text>

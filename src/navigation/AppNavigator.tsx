@@ -144,7 +144,7 @@ const MainTabs = () => {
 };
 
 export const AppNavigator = () => {
-  const { isAuthenticated, isInitializing, plan, getActiveSessionKey } = useApp();
+  const { isAuthenticated, isInitializing, sessionOrigin, plan, getActiveSessionKey } = useApp();
   const { syncStatus, syncedSessionKey } = useBilling();
   const shouldShowAds = useShouldShowAds();
   const adsState = useAdsServiceState();
@@ -188,15 +188,39 @@ export const AppNavigator = () => {
     sessionAdDecisionRef.current = null;
   } else if (!isInitializing && !shouldWaitForInitialBillingGate) {
     if (sessionAdDecisionRef.current?.sessionKey !== activeSessionKey) {
-      sessionAdDecisionRef.current = {
-        sessionKey: activeSessionKey,
-        allowAdSlot:
-          isMobilePlatform &&
-          shouldShowAds &&
-          adsState.canRequestAds &&
-          isBillingSettledForSession &&
-          !isKnownNonAdAccount,
-      };
+      const canAllowAdSlot =
+        isMobilePlatform &&
+        shouldShowAds &&
+        adsState.canRequestAds &&
+        isBillingSettledForSession &&
+        !isKnownNonAdAccount;
+
+      const isUmpConsentResolved =
+        adsState.consentStatus !== AdsConsentStatus.UNKNOWN &&
+        adsState.consentStatus !== AdsConsentStatus.REQUIRED &&
+        !adsState.isInitializing;
+
+      const isDefinitiveExclusion =
+        !isMobilePlatform ||
+        isKnownNonAdAccount ||
+        (isBillingSettledForSession &&
+          !shouldShowAds &&
+          (syncStatus === 'VERIFIED_PREMIUM' || syncStatus === 'PURCHASE_UNVERIFIED')) ||
+        (isBillingSettledForSession && isUmpConsentResolved && !adsState.canRequestAds);
+
+      if (canAllowAdSlot) {
+        sessionAdDecisionRef.current = {
+          sessionKey: activeSessionKey,
+          allowAdSlot: true,
+        };
+      } else if (isDefinitiveExclusion) {
+        sessionAdDecisionRef.current = {
+          sessionKey: activeSessionKey,
+          allowAdSlot: false,
+        };
+      } else if (sessionAdDecisionRef.current !== null) {
+        sessionAdDecisionRef.current = null;
+      }
     }
   }
 
@@ -274,15 +298,21 @@ export const AppNavigator = () => {
     };
   }, [isAuthenticated]);
 
-  if (isInitializing || shouldWaitForInitialBillingGate) {
+  const showLoadingScreen =
+    isInitializing ||
+    (shouldWaitForInitialBillingGate && sessionOrigin === 'RESTORE');
+
+  if (showLoadingScreen) {
     return <LoadingScreen />;
   }
+
+  const showAuthenticatedStack = isAuthenticated && !shouldWaitForInitialBillingGate;
 
   return (
     <SessionAdContext.Provider value={isSessionAdSlotAllowed}>
       <NavigationContainer ref={navigationRef} linking={linking} theme={navTheme}>
         <RootStack.Navigator screenOptions={{ headerShown: false }}>
-          {!isAuthenticated ? (
+          {!showAuthenticatedStack ? (
             <>
               <RootStack.Screen name="Welcome" component={WelcomeScreen} />
               <RootStack.Screen name="Login" component={LoginScreen} />

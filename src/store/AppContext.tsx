@@ -5,6 +5,7 @@ import { ApiError, apiClient } from '../services/api/ApiClient';
 import { authApi, costsApi, maintenancesApi, usersApi, vehiclesApi } from '../services/api/api';
 import { fromApiMaintenance, fromApiUser, fromApiUserPlan, fromApiVehicle, toApiMaintenancePayload } from '../services/api/mappers';
 import { signOutGoogle } from '../services/googleAuth';
+import { LegalConsentsPayload } from '../constants/legal';
 
 const INITIAL_USER: User = {
   id: 'u-1',
@@ -41,10 +42,17 @@ const INITIAL_RECORDS: MaintenanceRecord[] = [
   { id: 'm-4', vehicleId: 'v-2', type: 'Pneumatici', date: '2024-11-17', mileage: 85000, cost: 540, notes: 'Set di pneumatici estate.' },
 ];
 
+export type SessionOrigin =
+  | 'RESTORE'
+  | 'LOGIN'
+  | 'GOOGLE_LOGIN'
+  | 'REGISTER';
+
 type AppContextType = {
   user: User | null;
   isAuthenticated: boolean;
   isInitializing: boolean;
+  sessionOrigin: SessionOrigin | null;
   vehicles: Vehicle[];
   maintenanceRecords: MaintenanceRecord[];
   costSummary: ApiCostsSummary | null;
@@ -64,8 +72,14 @@ type AppContextType = {
   isSettingPrimary: boolean;
   refreshPlan: (options?: { allowDowngrade?: boolean }) => Promise<void>;
   login: (email: string, password: string) => Promise<boolean>;
-  loginWithGoogle: (idToken: string) => Promise<boolean>;
-  register: (name: string, email: string, password: string, confirmPassword: string) => Promise<boolean>;
+  loginWithGoogle: (idToken: string, consents?: LegalConsentsPayload) => Promise<boolean>;
+  register: (
+    name: string,
+    email: string,
+    password: string,
+    confirmPassword: string,
+    consents: LegalConsentsPayload,
+  ) => Promise<boolean>;
   updateProfile: (name: string, email: string) => Promise<void>;
   logout: () => Promise<void>;
   deleteAccount: (payload: DeleteAccountRequest) => Promise<DeleteAccountResponse>;
@@ -93,6 +107,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [user, setUser] = useState<User | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isInitializing, setIsInitializing] = useState(apiClient.isConfigured);
+  const [sessionOrigin, setSessionOrigin] = useState<SessionOrigin | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[]>(INITIAL_VEHICLES);
   const [maintenanceRecords, setMaintenanceRecords] = useState<MaintenanceRecord[]>(INITIAL_RECORDS);
   const [costSummary, setCostSummary] = useState<ApiCostsSummary | null>(null);
@@ -120,14 +135,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Numero di sequenza per ordinamento temporale e protezione dalle race condition sugli aggiornamenti del piano
   const planSequenceRef = useRef<number>(0);
 
-  const startSession = useCallback((userId: string) => {
+  const startSession = useCallback((userId: string, origin: SessionOrigin) => {
     activeSessionKeyRef.current = `${userId}_${Date.now()}_${Math.random()}`;
     planSequenceRef.current = 0;
+    setSessionOrigin(origin);
   }, []);
 
   const endSession = useCallback(() => {
     activeSessionKeyRef.current = null;
     planSequenceRef.current = 0;
+    setSessionOrigin(null);
   }, []);
 
   const dismissWelcome = useCallback(() => {
@@ -193,7 +210,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const data = await loadRemoteData();
         if (!cancelled) {
           const mappedUser = fromApiUser(remoteUser);
-          startSession(mappedUser.id);
+          startSession(mappedUser.id, 'RESTORE');
           setUser(mappedUser);
           applyRemoteData(data);
           setIsAuthenticated(true);
@@ -223,14 +240,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const result = await authApi.login(email.trim(), password);
       const data = await loadRemoteData();
       const mappedUser = fromApiUser(result.user);
-      startSession(mappedUser.id);
+      startSession(mappedUser.id, 'LOGIN');
       setUser(mappedUser);
       applyRemoteData(data);
       setIsAuthenticated(true);
       return true;
     }
 
-    startSession('u-1');
+    startSession('u-1', 'LOGIN');
     setUser({
       id: 'u-1',
       name: 'Marco',
@@ -242,17 +259,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return true;
   };
 
-  const loginWithGoogle = async (idToken: string) => {
+  const loginWithGoogle = async (idToken: string, consents?: LegalConsentsPayload) => {
     if (!idToken.trim()) {
       return false;
     }
 
     if (apiClient.isConfigured) {
       try {
-        const result = await authApi.googleLogin(idToken.trim());
+        const result = await authApi.googleLogin(idToken.trim(), consents);
         const data = await loadRemoteData();
         const mappedUser = fromApiUser(result.user);
-        startSession(mappedUser.id);
+        startSession(mappedUser.id, 'GOOGLE_LOGIN');
         setUser(mappedUser);
         applyRemoteData(data);
         setIsAuthenticated(true);
@@ -267,17 +284,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return false;
   };
 
-  const register = async (name: string, email: string, password: string, confirmPassword: string) => {
+  const register = async (
+    name: string,
+    email: string,
+    password: string,
+    confirmPassword: string,
+    consents: LegalConsentsPayload,
+  ) => {
     const minimumPasswordLength = apiClient.isConfigured ? 8 : 6;
-    if (!name.trim() || !email.trim() || password.length < minimumPasswordLength || password !== confirmPassword) {
+    if (
+      !name.trim() ||
+      !email.trim() ||
+      password.length < minimumPasswordLength ||
+      password !== confirmPassword ||
+      !consents?.acceptedTerms ||
+      !consents?.acceptedPrivacy
+    ) {
       return false;
     }
 
     if (apiClient.isConfigured) {
-      const result = await authApi.register(name.trim(), email.trim(), password);
+      const result = await authApi.register(name.trim(), email.trim(), password, consents);
       const data = await loadRemoteData();
       const mappedUser = fromApiUser(result.user);
-      startSession(mappedUser.id);
+      startSession(mappedUser.id, 'REGISTER');
       setUser(mappedUser);
       applyRemoteData(data);
       setWelcomePending(true);
@@ -285,7 +315,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return true;
     }
 
-    startSession('u-2');
+    startSession('u-2', 'REGISTER');
     setUser({
       id: 'u-2',
       name: name.trim(),
@@ -685,6 +715,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       user,
       isAuthenticated,
       isInitializing,
+      sessionOrigin,
       vehicles,
       maintenanceRecords,
       costSummary,
@@ -730,6 +761,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       user,
       isAuthenticated,
       isInitializing,
+      sessionOrigin,
       vehicles,
       maintenanceRecords,
       costSummary,

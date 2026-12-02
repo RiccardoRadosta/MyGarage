@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import { BannerAd, BannerAdSize } from 'react-native-google-mobile-ads';
+import { AdsConsentStatus, BannerAd, BannerAdSize } from 'react-native-google-mobile-ads';
 import { useShouldShowAds } from '../../hooks/useShouldShowAds';
 import {
   getBannerAdUnitId,
@@ -63,17 +63,8 @@ export const AdBanner: React.FC<AdBannerProps> = ({
     };
   }, [clearBannerRetryTimer, clearInitRetryTimer]);
 
-  // Avvia consenso UMP + inizializzazione SDK quando l'utente è eleggibile, con retry limitati su errore transitorio
+  // Avvia/riprova consenso UMP + inizializzazione SDK indipendentemente da shouldShowAds e Billing
   useEffect(() => {
-    if (!shouldShowAds) {
-      clearInitRetryTimer();
-      clearBannerRetryTimer();
-      initRetryCountRef.current = 0;
-      bannerRetryCountRef.current = 0;
-      setHasLoadError(false);
-      return;
-    }
-
     if (Platform.OS !== 'android' && Platform.OS !== 'ios') {
       return;
     }
@@ -90,7 +81,13 @@ export const AdBanner: React.FC<AdBannerProps> = ({
 
     if (!adsState.error) {
       clearInitRetryTimer();
-      void initializeAdsWithConsent();
+      if (
+        adsState.consentStatus === AdsConsentStatus.UNKNOWN ||
+        adsState.consentStatus === AdsConsentStatus.REQUIRED ||
+        adsState.canRequestAds
+      ) {
+        void initializeAdsWithConsent();
+      }
       return;
     }
 
@@ -99,20 +96,26 @@ export const AdBanner: React.FC<AdBannerProps> = ({
       initRetryCountRef.current += 1;
       initRetryTimerRef.current = setTimeout(() => {
         initRetryTimerRef.current = null;
-        if (!shouldShowAdsRef.current) {
-          return;
-        }
         void initializeAdsWithConsent();
       }, delayMs);
     }
   }, [
+    adsState.canRequestAds,
+    adsState.consentStatus,
     adsState.error,
     adsState.isInitialized,
     adsState.isInitializing,
-    clearBannerRetryTimer,
     clearInitRetryTimer,
-    shouldShowAds,
   ]);
+
+  // Pulizia timer e stato errore caricamento banner quando l'account non è più idoneo
+  useEffect(() => {
+    if (!shouldShowAds) {
+      clearBannerRetryTimer();
+      bannerRetryCountRef.current = 0;
+      setHasLoadError(false);
+    }
+  }, [clearBannerRetryTimer, shouldShowAds]);
 
   const isMobilePlatform = Platform.OS === 'android' || Platform.OS === 'ios';
   const canReserveSlot =

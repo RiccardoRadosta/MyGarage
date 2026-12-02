@@ -4,9 +4,10 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { TextInput } from 'react-native-paper';
 import {
   AlertTriangle,
-  CheckCircle2,
   CheckSquare,
   ExternalLink,
+  Eye,
+  EyeOff,
   ShieldAlert,
   Square,
   Trash2,
@@ -34,6 +35,7 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [googleIdToken, setGoogleIdToken] = useState<string | null>(null);
+  const [googleAccountEmail, setGoogleAccountEmail] = useState<string | null>(null);
   const [isVerifyingGoogle, setIsVerifyingGoogle] = useState(false);
 
   const [forceSubscriptionWarning, setForceSubscriptionWarning] = useState(false);
@@ -52,6 +54,15 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
   const hasSupportedAuthMethod = hasPassword || hasGoogleAccount;
   const requiresPassword = hasPassword;
   const requiresGoogleReauth = !hasPassword && hasGoogleAccount;
+  const normalizedUserEmail = user?.email?.trim().toLowerCase() ?? null;
+  const normalizedGoogleEmail = googleAccountEmail?.trim().toLowerCase() ?? null;
+  const hasGoogleEmailMismatch = Boolean(
+    requiresGoogleReauth &&
+      googleIdToken &&
+      normalizedUserEmail &&
+      normalizedGoogleEmail &&
+      normalizedUserEmail !== normalizedGoogleEmail,
+  );
 
   const hasPlanAutoRenewingSub = Boolean(
     plan &&
@@ -94,13 +105,13 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
     setErrorMessage(null);
     setIsVerifyingGoogle(true);
     try {
-      const result = await signInWithGoogle();
+      const result = await signInWithGoogle({ requireFreshAccountSelection: true });
       if (!result.success) {
         return;
       }
       setGoogleIdToken(result.idToken);
+      setGoogleAccountEmail(result.email);
     } catch (error) {
-      setGoogleIdToken(null);
       setErrorMessage(
         error instanceof Error
           ? error.message
@@ -136,6 +147,13 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
 
     if (requiresGoogleReauth && !googleIdToken) {
       setErrorMessage('Completa prima la verifica con Google per confermare la tua identità.');
+      return;
+    }
+
+    if (hasGoogleEmailMismatch) {
+      setErrorMessage(
+        'L’account Google selezionato non corrisponde all’email del tuo account MyGarage. Seleziona l’account Google corretto per continuare.',
+      );
       return;
     }
 
@@ -187,6 +205,7 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
         if (error.code === 'UNAUTHORIZED' || error.status === 401) {
           if (requiresGoogleReauth) {
             setGoogleIdToken(null);
+            setGoogleAccountEmail(null);
           }
           setErrorMessage(
             requiresPassword
@@ -225,7 +244,8 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
     !hasConfirmedDeletion ||
     (showSubscriptionWarning && !hasConfirmedSubscriptionWarning) ||
     (requiresPassword && !password.trim()) ||
-    (requiresGoogleReauth && !googleIdToken);
+    (requiresGoogleReauth && !googleIdToken) ||
+    hasGoogleEmailMismatch;
 
   return (
     <ScreenShell>
@@ -343,12 +363,15 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
               autoCapitalize="none"
               autoCorrect={false}
               editable={!isSubmitting}
-              right={
+              right={(
                 <TextInput.Icon
-                  icon={showPassword ? 'eye-off' : 'eye'}
+                  accessibilityLabel={showPassword ? 'Nascondi password' : 'Mostra password'}
                   onPress={() => setShowPassword((prev) => !prev)}
+                  icon={({ color, size }) => (
+                    showPassword ? <EyeOff size={size} color={color} /> : <Eye size={size} color={color} />
+                  )}
                 />
-              }
+              )}
               style={styles.input}
             />
           </>
@@ -359,17 +382,42 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
             </Text>
 
             {googleIdToken ? (
-              <View style={styles.verifiedBadge}>
-                <CheckCircle2 size={18} color={colors.success} strokeWidth={2.2} />
-                <Text style={styles.verifiedBadgeText}>Identità Google verificata</Text>
-              </View>
+              <>
+                <View style={styles.selectedGoogleAccountBox}>
+                  <Text style={styles.selectedGoogleAccountText}>
+                    {googleAccountEmail
+                      ? `Account Google selezionato: ${googleAccountEmail}`
+                      : 'Account Google selezionato (email non disponibile)'}
+                  </Text>
+                </View>
+
+                {hasGoogleEmailMismatch && (
+                  <View style={styles.errorBanner}>
+                    <AlertTriangle size={16} color={colors.danger} strokeWidth={2.2} />
+                    <Text style={styles.errorBannerText}>
+                      L'account Google selezionato ({googleAccountEmail}) è diverso dall'email del tuo account MyGarage ({user?.email}). Cambia account Google prima di procedere.
+                    </Text>
+                  </View>
+                )}
+
+                <ActionButton
+                  title="Cambia account Google"
+                  variant="secondary"
+                  loading={isVerifyingGoogle}
+                  loadingTitle="Verifica in corso..."
+                  disabled={isSubmitting || isVerifyingGoogle}
+                  onPress={handleVerifyWithGoogle}
+                  fullWidth
+                  style={styles.googleButton}
+                />
+              </>
             ) : (
               <ActionButton
                 title="Verifica con Google"
                 variant="secondary"
                 loading={isVerifyingGoogle}
                 loadingTitle="Verifica in corso..."
-                disabled={isSubmitting}
+                disabled={isSubmitting || isVerifyingGoogle}
                 onPress={handleVerifyWithGoogle}
                 fullWidth
                 style={styles.googleButton}
@@ -599,22 +647,19 @@ const createStyles = (colors: AppColors) =>
     googleButton: {
       marginBottom: appSpacing.sm,
     },
-    verifiedBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: appSpacing.xs,
-      backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    selectedGoogleAccountBox: {
+      backgroundColor: colors.background,
       borderRadius: appRadius.md,
       borderWidth: 1,
-      borderColor: colors.success,
+      borderColor: colors.border,
       paddingVertical: appSpacing.sm,
       paddingHorizontal: appSpacing.md,
       marginBottom: appSpacing.sm,
     },
-    verifiedBadgeText: {
+    selectedGoogleAccountText: {
       ...appTypography.body,
-      color: colors.success,
-      fontFamily: 'Manrope_700Bold',
+      color: colors.text,
+      fontFamily: 'Manrope_600SemiBold',
       fontSize: 13,
     },
     checkboxRow: {

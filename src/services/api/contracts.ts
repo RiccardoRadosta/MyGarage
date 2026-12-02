@@ -143,8 +143,22 @@ export type CreateMaintenanceRequest = {
 
 export type UpdateMaintenanceRequest = Partial<CreateMaintenanceRequest>;
 
+export type RegisterRequest = {
+  name: string;
+  email: string;
+  password: string;
+  acceptedTerms: boolean;
+  acceptedPrivacy: boolean;
+  termsVersion: string;
+  privacyVersion: string;
+};
+
 export type GoogleLoginRequest = {
   idToken: string;
+  acceptedTerms?: boolean;
+  acceptedPrivacy?: boolean;
+  termsVersion?: string;
+  privacyVersion?: string;
 };
 
 export type ApiProblem = {

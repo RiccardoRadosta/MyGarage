@@ -1,6 +1,8 @@
 import React, { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AdsConsentStatus } from 'react-native-google-mobile-ads';
 import {
   Manrope_400Regular,
   Manrope_500Medium,
@@ -18,7 +20,7 @@ import { AppNavigator } from './src/navigation/AppNavigator';
 import { getAppColors } from './src/theme/theme';
 import { ThemeProvider, useThemePreference } from './src/theme/ThemeContext';
 import { LoadingScreen } from './src/components/common/LoadingScreen';
-import { prefetchAdsAtStartup } from './src/services/adsService';
+import { getAdsState, prefetchAdsAtStartup } from './src/services/adsService';
 
 const PremiumModalHost: React.FC = () => {
   const { isPremiumModalVisible, closePremiumModal, openPremiumModal } = useApp();
@@ -79,9 +81,27 @@ export default function App() {
     Manrope_800ExtraBold,
   });
 
-  // Pre-riscalda silenziosamente UMP (e MobileAds se già consentito) in parallelo al caricamento iniziale
+  // Avvia UMP (e MobileAds se consentito) all'avvio dell'app, e ritenta al ritorno in foreground solo se non risolto/in errore
   useEffect(() => {
     void prefetchAdsAtStartup();
+
+    const subscription = AppState.addEventListener('change', (nextAppState) => {
+      if (nextAppState !== 'active') {
+        return;
+      }
+      const adsState = getAdsState();
+      if (
+        !adsState.isInitialized &&
+        !adsState.isInitializing &&
+        (adsState.error !== null || adsState.consentStatus === AdsConsentStatus.UNKNOWN)
+      ) {
+        void prefetchAdsAtStartup();
+      }
+    });
+
+    return () => {
+      subscription.remove();
+    };
   }, []);
 
   return (
