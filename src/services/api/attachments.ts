@@ -4,6 +4,7 @@ import * as LegacyFileSystem from 'expo-file-system/legacy';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { ImagePickerAsset } from 'expo-image-picker';
 import { AttachmentUploadFile } from './api';
+import i18n from '../../i18n';
 
 export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
@@ -19,14 +20,14 @@ export const formatFileSize = (size: number) => size < 1024 * 1024
 const createWebFile = async (uri: string, name: string, type: string) => {
   if (Platform.OS !== 'web') return undefined;
   const response = await fetch(uri);
-  if (!response.ok) throw new Error('Non riesco a leggere il file selezionato. Scegline un altro.');
+  if (!response.ok) throw new Error(i18n.t('attachmentErrors.cannotReadFile'));
   return new File([await response.blob()], name, { type });
 };
 
 const readSignature = async (uri: string, count: number): Promise<Uint8Array> => {
   if (Platform.OS === 'web') {
     const response = await fetch(uri);
-    if (!response.ok) throw new Error('Non riesco a leggere il file selezionato. Scegline un altro.');
+    if (!response.ok) throw new Error(i18n.t('attachmentErrors.cannotReadFile'));
     return new Uint8Array(await response.arrayBuffer()).slice(0, count);
   }
 
@@ -57,7 +58,7 @@ const readSignature = async (uri: string, count: number): Promise<Uint8Array> =>
       }
       return bytes;
     } catch {
-      throw new Error('Il file selezionato non è più disponibile. Scegline un altro.');
+      throw new Error(i18n.t('attachmentErrors.fileNoLongerAvailable'));
     }
   }
 };
@@ -65,7 +66,7 @@ const readSignature = async (uri: string, count: number): Promise<Uint8Array> =>
 const getFileSize = async (uri: string): Promise<number> => {
   if (Platform.OS === 'web') {
     const response = await fetch(uri);
-    if (!response.ok) throw new Error('Non riesco a leggere il file selezionato. Scegline un altro.');
+    if (!response.ok) throw new Error(i18n.t('attachmentErrors.cannotReadFile'));
     return (await response.blob()).size;
   }
   try {
@@ -84,7 +85,7 @@ const getFileSize = async (uri: string): Promise<number> => {
   } catch {
     // fallback
   }
-  throw new Error('Il file selezionato non è più disponibile. Scegline un altro.');
+  throw new Error(i18n.t('attachmentErrors.fileNoLongerAvailable'));
 };
 
 type ReadPdfResult = {
@@ -147,11 +148,15 @@ const readPdfBytes = async (uri: string): Promise<ReadPdfResult> => {
     legacyError instanceof Error ? `legacy: ${legacyError.message}` : null,
   ].filter(Boolean).join('; ');
 
-  throw new Error(`Impossibile leggere il file PDF (${detailedCause || 'accesso negato o file non trovato'}).`);
+  throw new Error(
+    i18n.t('attachmentErrors.pdfReadFailed', {
+      cause: detailedCause || i18n.t('attachmentErrors.pdfReadFallbackCause'),
+    }),
+  );
 };
 
 export const preparePhoto = async (asset: ImagePickerAsset): Promise<PendingAttachment> => {
-  if (!asset.uri) throw new Error('La foto selezionata non è disponibile. Riprova.');
+  if (!asset.uri) throw new Error(i18n.t('attachmentErrors.photoUnavailable'));
 
   const maxSide = 2000;
   const longestSide = Math.max(asset.width, asset.height);
@@ -173,12 +178,12 @@ export const preparePhoto = async (asset: ImagePickerAsset): Promise<PendingAtta
       size = await getFileSize(result.uri);
     }
     if (size > MAX_ATTACHMENT_BYTES) {
-      throw new Error('La foto supera i 5 MB anche dopo l’ottimizzazione. Prova con un’immagine diversa.');
+      throw new Error(i18n.t('attachmentErrors.photoTooLargeAfterOptimize'));
     }
 
     const signature = await readSignature(result.uri, 3);
     if (signature[0] !== 0xff || signature[1] !== 0xd8 || signature[2] !== 0xff) {
-      throw new Error('Non è stato possibile convertire la foto in JPEG. Riprova con un’altra immagine.');
+      throw new Error(i18n.t('attachmentErrors.photoConvertJpegFailed'));
     }
 
     return {
@@ -207,7 +212,7 @@ export const preparePdf = async (uri: string, name: string, mimeType?: string, r
   const isPdfExtension = normalizedName.toLowerCase().endsWith('.pdf');
   const isPdfMime = mimeType === 'application/pdf' || mimeType === 'application/x-pdf';
   if (!isPdfExtension && !isPdfMime) {
-    throw new Error('Seleziona un documento PDF valido.');
+    throw new Error(i18n.t('attachmentErrors.selectValidPdf'));
   }
 
   let targetFile: ExpoFile | null = null;
@@ -227,10 +232,10 @@ export const preparePdf = async (uri: string, name: string, mimeType?: string, r
 
     // 2. Controllo dimensione
     if (!Number.isFinite(bytes.byteLength) || bytes.byteLength <= 0) {
-      throw new Error('Il documento selezionato è vuoto (0 byte). Seleziona un altro PDF.');
+      throw new Error(i18n.t('attachmentErrors.pdfEmpty'));
     }
     if (bytes.byteLength > MAX_ATTACHMENT_BYTES) {
-      throw new Error('Il PDF supera il limite di 5 MB. Selezionane uno più piccolo.');
+      throw new Error(i18n.t('attachmentErrors.pdfTooLarge'));
     }
 
     // 3. Controllo firma PDF (%PDF-)
@@ -241,7 +246,7 @@ export const preparePdf = async (uri: string, name: string, mimeType?: string, r
           signatureSlice: signatureText,
         });
       }
-      throw new Error('Il file selezionato non contiene un documento PDF valido (firma %PDF- mancante).');
+      throw new Error(i18n.t('attachmentErrors.pdfInvalidSignature'));
     }
 
     // 4. Copia controllata nella cache dell'app per native

@@ -13,10 +13,12 @@ import { AppColors, appRadius, appShadows, appSpacing, appTypography } from '../
 import { useAppColors } from '../../theme/ThemeContext';
 import { formatCurrency, formatMileage, getRecentMaintenanceRecords } from '../../utils/maintenance';
 import { navigateToPremium } from '../../utils/navigationUtils';
+import { useTranslation } from 'react-i18next';
 
 type Props = NativeStackScreenProps<any>;
 
 export const MaintenanceActivityScreen: React.FC<Props> = ({ navigation }) => {
+  const { t } = useTranslation();
   const {
     vehicles,
     maintenanceRecords,
@@ -57,36 +59,34 @@ export const MaintenanceActivityScreen: React.FC<Props> = ({ navigation }) => {
 
       {/* Intestazione */}
       <View style={styles.headerBlock}>
-        <Text style={styles.eyebrow}>IL MIO GARAGE</Text>
-        <Text style={styles.title}>Attività</Text>
-        <Text style={styles.subtitle}>
-          Registra e consulta gli interventi svolti sui tuoi veicoli.
-        </Text>
+        <Text style={styles.eyebrow}>{t('maintenanceActivity.eyebrow')}</Text>
+        <Text style={styles.title}>{t('maintenanceActivity.title')}</Text>
+        <Text style={styles.subtitle}>{t('maintenanceActivity.subtitle')}</Text>
       </View>
 
       {/* Pannello di riepilogo */}
       <View style={styles.summaryPanel}>
         <View style={styles.summaryBlock}>
-          <Text style={styles.summaryLabel}>INTERVENTI SVOLTI</Text>
+          <Text style={styles.summaryLabel}>{t('maintenanceActivity.summaryServicesLabel')}</Text>
           <Text style={styles.summaryValue}>{maintenanceRecords.length}</Text>
         </View>
         <View style={styles.summaryDivider} />
         <View style={styles.summaryBlock}>
-          <Text style={styles.summaryLabel}>SPESA COMPLESSIVA</Text>
+          <Text style={styles.summaryLabel}>{t('maintenanceActivity.summaryTotalLabel')}</Text>
           <Text style={styles.summaryValue}>{formatCurrency(totalSpent)}</Text>
         </View>
       </View>
 
       {/* Sezione Nuovo Intervento */}
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Nuovo intervento</Text>
+        <Text style={styles.sectionTitle}>{t('maintenanceActivity.newServiceTitle')}</Text>
       </View>
 
       {vehicles.length === 0 ? (
         <View style={styles.emptyCard}>
-          <Text style={styles.emptyText}>Aggiungi prima un veicolo al garage.</Text>
+          <Text style={styles.emptyText}>{t('maintenanceActivity.emptyNoVehicles')}</Text>
           <ActionButton
-            title="Vai al garage"
+            title={t('maintenanceActivity.goToGarage')}
             size="compact"
             icon={<ArrowRight size={14} color={colors.white} strokeWidth={2.4} />}
             onPress={() => navigation.navigate('GarageTab')}
@@ -100,7 +100,13 @@ export const MaintenanceActivityScreen: React.FC<Props> = ({ navigation }) => {
               <Pressable
                 key={vehicle.id}
                 accessibilityRole="button"
-                accessibilityLabel={`Registra intervento per ${vehicle.brand} ${vehicle.model}${!isVehicleWritable ? ', veicolo secondario in sola lettura' : ''}`}
+                accessibilityLabel={t('maintenanceActivity.vehicleAccessibility', {
+                  brand: vehicle.brand,
+                  model: vehicle.model,
+                  readOnlySuffix: !isVehicleWritable
+                    ? t('maintenanceActivity.vehicleReadOnlySuffix')
+                    : '',
+                })}
                 onPress={() => handleVehicleSelect(vehicle.id)}
                 style={({ pressed }) => [styles.vehicleRow, pressed && styles.vehicleRowPressed]}
               >
@@ -134,7 +140,7 @@ export const MaintenanceActivityScreen: React.FC<Props> = ({ navigation }) => {
       {/* Sezione Storico Interventi */}
       <View style={[styles.sectionHeader, styles.historyHeader]}>
         <View style={styles.titleWithCount}>
-          <Text style={styles.sectionTitle}>Interventi registrati</Text>
+          <Text style={styles.sectionTitle}>{t('maintenanceActivity.recordedServicesTitle')}</Text>
           <View style={styles.countBadge}>
             <Text style={styles.countBadgeText}>{visibleRecords.length}</Text>
           </View>
@@ -149,7 +155,7 @@ export const MaintenanceActivityScreen: React.FC<Props> = ({ navigation }) => {
           contentContainerStyle={styles.filters}
         >
           <FilterChip
-            label="Tutti i veicoli"
+            label={t('maintenanceActivity.allVehiclesChip')}
             selected={selectedVehicleId === null}
             onPress={() => setSelectedVehicleId(null)}
           />
@@ -170,11 +176,11 @@ export const MaintenanceActivityScreen: React.FC<Props> = ({ navigation }) => {
           <View style={styles.emptyIconWrap}>
             <Wrench size={24} color={colors.muted} strokeWidth={1.8} />
           </View>
-          <Text style={styles.emptyTitle}>Nessun intervento registrato</Text>
+          <Text style={styles.emptyTitle}>{t('maintenanceActivity.emptyHistoryTitle')}</Text>
           <Text style={styles.emptySubtitle}>
             {records.length === 0
-              ? 'Tocca uno dei tuoi veicoli in alto per registrare il primo intervento di manutenzione.'
-              : 'Nessun intervento corrisponde al veicolo selezionato.'}
+              ? t('maintenanceActivity.emptyHistoryAll')
+              : t('maintenanceActivity.emptyHistoryFiltered')}
           </Text>
         </View>
       ) : (
@@ -196,10 +202,10 @@ export const MaintenanceActivityScreen: React.FC<Props> = ({ navigation }) => {
       {/* Upgrade Dialog */}
       <AppDialog
         visible={upgradeDialog}
-        title="Veicolo secondario (Piano Free)"
-        message="Nel piano Free puoi registrare nuovi interventi esclusivamente sul tuo veicolo principale. Passa a Premium per gestire senza limitazioni tutti i tuoi veicoli."
-        confirmLabel="Scopri Premium"
-        cancelLabel="Chiudi"
+        title={t('maintenanceActivity.upgradeDialogTitle')}
+        message={t('maintenanceActivity.upgradeDialogMessage')}
+        confirmLabel={t('maintenanceActivity.upgradeDialogConfirm')}
+        cancelLabel={t('maintenanceActivity.upgradeDialogCancel')}
         tone="info"
         onConfirm={() => {
           setUpgradeDialog(false);

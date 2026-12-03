@@ -46,6 +46,8 @@ import {
 } from '../../utils/attachmentUtils';
 import { formatMileage } from '../../utils/maintenance';
 import { navigateToPremium } from '../../utils/navigationUtils';
+import { useTranslation } from 'react-i18next';
+import { getFormattingLocale, getTranslatedErrorMessage, translateMaintenanceType } from '../../i18n';
 
 type Props = NativeStackScreenProps<any>;
 
@@ -88,7 +90,7 @@ const fromDateValue = (value: string) => {
 };
 
 const formatDateLabel = (value: string) =>
-  new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }).format(fromDateValue(value));
+  new Intl.DateTimeFormat(getFormattingLocale(), { day: 'numeric', month: 'long', year: 'numeric' }).format(fromDateValue(value));
 
 const isValidDateValue = (value: string) => {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -99,6 +101,7 @@ const isValidDateValue = (value: string) => {
 };
 
 export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) => {
+  const { t } = useTranslation();
   const { vehicleId, maintenanceId, mode } = route.params ?? {};
   const {
     vehicles,
@@ -145,10 +148,9 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
     if (targetVehicleId && !canWriteMaintenanceForVehicle(targetVehicleId)) {
       setDialog({
         tone: 'info',
-        title: 'Veicolo in sola lettura',
-        message:
-          'Nel piano Free non è consentito aggiungere o modificare interventi su un veicolo secondario.',
-        confirmLabel: 'Torna indietro',
+        title: t('maintenanceForm.dialogs.readOnlyTitle'),
+        message: t('maintenanceForm.dialogs.readOnlyMessage'),
+        confirmLabel: t('maintenanceForm.dialogs.readOnlyBack'),
         onConfirm: () => {
           setDialog(null);
           navigation.goBack();
@@ -159,7 +161,7 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
         },
       });
     }
-  }, [requiresPrimarySelection, targetVehicleId, canWriteMaintenanceForVehicle]);
+  }, [requiresPrimarySelection, targetVehicleId, canWriteMaintenanceForVehicle, t]);
 
   const savingRef = useRef(false);
   const attachmentUploadRef = useRef<(() => Promise<boolean>) | null>(null);
@@ -213,12 +215,11 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
         setPendingAttachment(picked);
       }
     } catch (err) {
-      const message = err instanceof AttachmentValidationError
-        ? err.message
-        : err instanceof Error
+      const message =
+        err instanceof AttachmentValidationError
           ? err.message
-          : 'Errore nella selezione del file.';
-      setDialog({ title: 'Selezione non riuscita', message, tone: 'danger' });
+          : getTranslatedErrorMessage(err, 'maintenanceForm.dialogs.pickFailedFallback');
+      setDialog({ title: t('maintenanceForm.dialogs.pickFailedTitle'), message, tone: 'danger' });
     } finally {
       setPicking(false);
     }
@@ -235,10 +236,9 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
     if (targetVehicleId && !canWriteMaintenanceForVehicle(targetVehicleId)) {
       setDialog({
         tone: 'info',
-        title: 'Veicolo in sola lettura',
-        message:
-          'Nel piano Free non è consentito aggiungere o modificare interventi su un veicolo secondario.',
-        confirmLabel: 'Torna indietro',
+        title: t('maintenanceForm.dialogs.readOnlyTitle'),
+        message: t('maintenanceForm.dialogs.readOnlyMessage'),
+        confirmLabel: t('maintenanceForm.dialogs.readOnlyBack'),
         onConfirm: () => {
           setDialog(null);
           navigation.goBack();
@@ -249,17 +249,17 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
 
     const nextErrors: typeof errors = {};
     const numericCost = Number(cost.trim().replace(',', '.'));
-    if (!type.trim()) nextErrors.type = 'Seleziona un tipo di manutenzione.';
-    if (!isValidDateValue(date)) nextErrors.date = 'Seleziona una data valida.';
-    if (!mileage.trim()) nextErrors.mileage = 'Inserisci il chilometraggio.';
-    if (Number(mileage) < 0) nextErrors.mileage = 'Il chilometraggio non può essere negativo.';
-    if (mileage.trim() && (!Number.isInteger(Number(mileage)) || !Number.isFinite(Number(mileage)))) nextErrors.mileage = 'Inserisci un chilometraggio intero.';
-    if (!cost.trim()) nextErrors.cost = 'Inserisci un costo.';
-    if (numericCost < 0) nextErrors.cost = 'Il costo non può essere negativo.';
-    if (cost.trim() && (!Number.isFinite(numericCost) || !/^\d+(?:[.,]\d{1,2})?$/.test(cost.trim()))) nextErrors.cost = 'Inserisci un importo con massimo due decimali.';
-    if (notes.length > 2000) nextErrors.notes = 'Le note possono contenere al massimo 2000 caratteri.';
-    if (type === 'Altro' && !customDescription.trim()) nextErrors.customDescription = 'Specifica la manutenzione personalizzata.';
-    if (type === 'Altro' && customDescription.trim().length > 100) nextErrors.customDescription = 'La descrizione può contenere al massimo 100 caratteri.';
+    if (!type.trim()) nextErrors.type = t('maintenanceForm.validation.typeRequired');
+    if (!isValidDateValue(date)) nextErrors.date = t('maintenanceForm.validation.dateInvalid');
+    if (!mileage.trim()) nextErrors.mileage = t('maintenanceForm.validation.mileageRequired');
+    if (Number(mileage) < 0) nextErrors.mileage = t('maintenanceForm.validation.mileageNegative');
+    if (mileage.trim() && (!Number.isInteger(Number(mileage)) || !Number.isFinite(Number(mileage)))) nextErrors.mileage = t('maintenanceForm.validation.mileageInteger');
+    if (!cost.trim()) nextErrors.cost = t('maintenanceForm.validation.costRequired');
+    if (numericCost < 0) nextErrors.cost = t('maintenanceForm.validation.costNegative');
+    if (cost.trim() && (!Number.isFinite(numericCost) || !/^\d+(?:[.,]\d{1,2})?$/.test(cost.trim()))) nextErrors.cost = t('maintenanceForm.validation.costDecimals');
+    if (notes.length > 2000) nextErrors.notes = t('maintenanceForm.validation.notesMax');
+    if (type === 'Altro' && !customDescription.trim()) nextErrors.customDescription = t('maintenanceForm.validation.customDescRequired');
+    if (type === 'Altro' && customDescription.trim().length > 100) nextErrors.customDescription = t('maintenanceForm.validation.customDescMax');
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
@@ -306,7 +306,7 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
 
       if (pendingAttachment) {
         if (!savedMaintenanceIdForUpload) {
-          throw new Error('Intervento salvato, ma il server non ha restituito il suo identificativo. L’allegato è ancora selezionato: riprova.');
+          throw new Error(t('maintenanceForm.dialogs.missingIdAfterSave'));
         }
         if (__DEV__) {
           console.info('[Manutenzione] avvio upload allegato', { maintenanceId: savedMaintenanceIdForUpload, source: 'form' });
@@ -332,9 +332,9 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
         void refreshPlan();
         setDialog({
           tone: 'info',
-          title: 'Scelta obbligatoria',
-          message: 'È necessario selezionare prima il veicolo principale.',
-          confirmLabel: 'Seleziona veicolo',
+          title: t('maintenanceForm.dialogs.primaryRequiredTitle'),
+          message: t('maintenanceForm.dialogs.primaryRequiredMessage'),
+          confirmLabel: t('maintenanceForm.dialogs.primaryRequiredConfirm'),
           onConfirm: () => {
             setDialog(null);
             navigation.navigate('PrimaryVehicleSelection');
@@ -346,10 +346,10 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
         void refreshPlan();
         setDialog({
           tone: 'info',
-          title: 'Funzionalità Premium',
-          message: error.message || 'Questa operazione richiede un piano Premium.',
-          confirmLabel: 'Scopri Premium',
-          cancelLabel: 'Chiudi',
+          title: t('maintenanceForm.dialogs.premiumTitle'),
+          message: getTranslatedErrorMessage(error, 'maintenanceForm.dialogs.premiumMessageFallback'),
+          confirmLabel: t('maintenanceForm.dialogs.premiumConfirm'),
+          cancelLabel: t('maintenanceForm.dialogs.premiumCancel'),
           onConfirm: () => {
             setDialog(null);
             openPremiumModal();
@@ -360,11 +360,16 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
       if (maintenanceSaved && pendingAttachment) {
         if (error instanceof ApiError && error.status === 401) void logout();
         setDialog({
-          title: 'Intervento salvato, allegato non caricato',
-          message: `${error instanceof Error ? error.message : 'Il caricamento non è riuscito.'} Puoi riprovare con il pulsante Carica allegato.`,
+          title: t('maintenanceForm.dialogs.savedAttachmentFailedTitle'),
+          message: t('maintenanceForm.dialogs.savedAttachmentFailedMessage', {
+            error: getTranslatedErrorMessage(error, 'maintenanceForm.dialogs.uploadFailedFallback'),
+          }),
         });
       } else {
-        setDialog({ title: 'Salvataggio non riuscito', message: error instanceof Error ? error.message : 'Riprova tra poco.' });
+        setDialog({
+          title: t('maintenanceForm.dialogs.saveFailedTitle'),
+          message: getTranslatedErrorMessage(error, 'maintenanceForm.dialogs.saveFailedFallback'),
+        });
       }
     } finally {
       savingRef.current = false;
@@ -385,8 +390,10 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) void logout();
       setDialog({
-        title: 'Caricamento non riuscito',
-        message: `L’intervento è salvato, ma l’allegato non è stato caricato. ${error instanceof Error ? error.message : 'Riprova.'}`,
+        title: t('maintenanceForm.dialogs.uploadRetryFailedTitle'),
+        message: t('maintenanceForm.dialogs.uploadRetryFailedMessage', {
+          error: getTranslatedErrorMessage(error, 'maintenanceForm.dialogs.uploadRetryErrorFallback'),
+        }),
       });
     } finally {
       savingRef.current = false;
@@ -419,22 +426,20 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
     <ScreenShell>
       {/* Intestazione di Contesto */}
       <ScreenContextHeader
-        label={mode === 'edit' ? 'MODIFICA INTERVENTO' : 'REGISTRA INTERVENTO'}
+        label={mode === 'edit' ? t('maintenanceForm.headerEdit') : t('maintenanceForm.headerAdd')}
         onBack={() => navigation.goBack()}
       />
 
       {/* Titolo Principale ed Eyebrow */}
       <View style={styles.headerBlock}>
         <Text style={styles.eyebrow}>
-          {mode === 'edit' ? 'AGGIORNA REGISTRO' : 'NUOVO INTERVENTO'}
+          {mode === 'edit' ? t('maintenanceForm.eyebrowEdit') : t('maintenanceForm.eyebrowAdd')}
         </Text>
         <Text style={styles.title}>
-          {mode === 'edit' ? 'Modifica intervento' : 'Registra intervento'}
+          {mode === 'edit' ? t('maintenanceForm.titleEdit') : t('maintenanceForm.titleAdd')}
         </Text>
         <Text style={styles.subtitle}>
-          {mode === 'edit'
-            ? 'Aggiorna i dettagli, i costi o l’allegato dell’intervento.'
-            : 'Aggiungi i dettagli del lavoro svolto, i costi e l’eventuale ricevuta.'}
+          {mode === 'edit' ? t('maintenanceForm.subtitleEdit') : t('maintenanceForm.subtitleAdd')}
         </Text>
       </View>
 
@@ -450,7 +455,9 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
                 {vehiclesById.brand} {vehiclesById.model}
               </Text>
               <Text style={styles.vehicleMeta}>
-                {vehiclesById.year ? `Anno ${vehiclesById.year}` : 'Veicolo registrato'}
+                {vehiclesById.year
+                  ? t('maintenanceForm.vehicleYearPrefix', { year: vehiclesById.year })
+                  : t('maintenanceForm.vehicleRegisteredFallback')}
               </Text>
             </View>
           </View>
@@ -459,7 +466,9 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
 
           <View style={styles.vehicleBottomRow}>
             <View style={styles.plateBadge}>
-              <Text style={styles.plateText}>{vehiclesById.plate || 'SENZA TARGA'}</Text>
+              <Text style={styles.plateText}>
+                {vehiclesById.plate || t('maintenanceForm.noPlate')}
+              </Text>
             </View>
             <View style={styles.mileageSnippet}>
               <Gauge size={14} color={colors.primary} strokeWidth={2.2} />
@@ -473,9 +482,9 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
 
       {/* Sezione A — Dati Intervento */}
       <View style={styles.sectionCard}>
-        <Text style={styles.sectionTitle}>DATI DELL’INTERVENTO</Text>
+        <Text style={styles.sectionTitle}>{t('maintenanceForm.sectionA')}</Text>
 
-        <Text style={styles.inputLabel}>Tipologia di intervento</Text>
+        <Text style={styles.inputLabel}>{t('maintenanceForm.typeLabel')}</Text>
         <Pressable
           style={[
             styles.dropdownTrigger,
@@ -483,13 +492,13 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
           ]}
           onPress={() => setTypeSheetVisible(true)}
           accessibilityRole="button"
-          accessibilityLabel="Seleziona tipologia di intervento"
+          accessibilityLabel={t('maintenanceForm.typeAccessibility')}
         >
           <View style={styles.dropdownLeft}>
             <View style={styles.dropdownIconWrap}>
               <selectedMaintenanceOption.Icon size={18} color={colors.primary} strokeWidth={2} />
             </View>
-            <Text style={styles.dropdownText}>{type}</Text>
+            <Text style={styles.dropdownText}>{translateMaintenanceType(type)}</Text>
           </View>
           <ChevronDown size={18} color={colors.muted} />
         </Pressable>
@@ -498,7 +507,7 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
         {selectedType ? (
           <View style={styles.customTypeContainer}>
             <TextInput
-              label="Descrizione personalizzata *"
+              label={t('maintenanceForm.customDescriptionLabel')}
               mode="outlined"
               value={customDescription}
               onChangeText={(val) => {
@@ -520,11 +529,11 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
         ) : null}
 
         <View style={styles.inputSpacing}>
-          <Text style={styles.inputLabel}>Data intervento</Text>
+          <Text style={styles.inputLabel}>{t('maintenanceForm.dateSectionLabel')}</Text>
           <Pressable onPress={openDatePicker} style={styles.dateInputPressable}>
             <View pointerEvents="none">
               <TextInput
-                label="Data"
+                label={t('maintenanceForm.dateInputLabel')}
                 mode="outlined"
                 value={formatDateLabel(date)}
                 editable={false}
@@ -541,11 +550,11 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
 
       {/* Sezione B — Chilometraggio, Costi e Note */}
       <View style={styles.sectionCard}>
-        <Text style={styles.sectionTitle}>CHILOMETRAGGIO E SPESA</Text>
+        <Text style={styles.sectionTitle}>{t('maintenanceForm.sectionB')}</Text>
 
         <View style={styles.inputWrapper}>
           <TextInput
-            label="Chilometraggio del veicolo *"
+            label={t('maintenanceForm.mileageLabel')}
             mode="outlined"
             value={mileage}
             onChangeText={(val) => {
@@ -564,7 +573,7 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
 
         <View style={styles.inputWrapper}>
           <TextInput
-            label="Costo dell'intervento *"
+            label={t('maintenanceForm.costLabel')}
             mode="outlined"
             value={cost}
             onChangeText={(val) => {
@@ -583,7 +592,7 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
 
         <View style={styles.inputWrapper}>
           <TextInput
-            label="Note e dettagli facoltativi"
+            label={t('maintenanceForm.notesLabel')}
             mode="outlined"
             value={notes}
             onChangeText={(val) => {
@@ -606,10 +615,8 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
 
       {/* Sezione C — Documentazione e Ricevuta */}
       <View style={styles.sectionCard}>
-        <Text style={styles.sectionTitle}>RICEVUTA O FATTURA</Text>
-        <Text style={styles.sectionSubtitle}>
-          Allega copia del documento di spesa (PDF o JPEG, max 5 MB).
-        </Text>
+        <Text style={styles.sectionTitle}>{t('maintenanceForm.sectionC')}</Text>
+        <Text style={styles.sectionSubtitle}>{t('maintenanceForm.sectionCSubtitle')}</Text>
 
         {!canManageAttachments ? (
           mode === 'edit' && existing?.hasAttachment ? (
@@ -624,10 +631,10 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
                 <FileText size={20} color={colors.primary} />
               </View>
               <Text style={styles.premiumAttachmentText}>
-                Il caricamento di ricevute e fatture PDF o foto è una funzionalità riservata agli utenti Premium.
+                {t('maintenanceForm.premiumAttachmentNotice')}
               </Text>
               <ActionButton
-                title="Scopri Premium"
+                title={t('maintenanceForm.discoverPremium')}
                 variant="secondary"
                 size="compact"
                 onPress={() => openPremiumModal()}
@@ -673,7 +680,7 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
                   </View>
                 </View>
                 <ActionButton
-                  title="Rimuovi allegato"
+                  title={t('maintenanceForm.removeAttachment')}
                   icon={<Trash2 size={16} color={colors.danger} style={{ marginRight: 6 }} />}
                   variant="secondary"
                   size="compact"
@@ -689,7 +696,7 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
               <View style={styles.attachmentButtonsContainer}>
                 <View style={styles.attachmentButtonsRow}>
                   <ActionButton
-                    title="Fotocamera"
+                    title={t('maintenanceForm.camera')}
                     icon={<Camera size={16} color={colors.primary} style={{ marginRight: 6 }} />}
                     variant="secondary"
                     size="compact"
@@ -699,7 +706,7 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
                     style={styles.attachmentGridBtn}
                   />
                   <ActionButton
-                    title="Galleria"
+                    title={t('maintenanceForm.gallery')}
                     icon={<ImageIcon size={16} color={colors.primary} style={{ marginRight: 6 }} />}
                     variant="secondary"
                     size="compact"
@@ -710,7 +717,7 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
                   />
                 </View>
                 <ActionButton
-                  title="Documento PDF"
+                  title={t('maintenanceForm.pdfDocument')}
                   icon={<FileText size={16} color={colors.primary} style={{ marginRight: 6 }} />}
                   variant="secondary"
                   size="compact"
@@ -725,9 +732,9 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
 
             {pendingAttachment && savedMaintenanceId ? (
               <ActionButton
-                title="Carica allegato"
+                title={t('maintenanceForm.uploadAttachment')}
                 loading={saving}
-                loadingTitle="Caricamento in corso..."
+                loadingTitle={t('maintenanceForm.uploading')}
                 disabled={picking}
                 onPress={() => void handleUploadPending()}
                 style={styles.pendingUploadRetryBtn}
@@ -735,9 +742,7 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
             ) : null}
 
             {pendingAttachment && !savedMaintenanceId ? (
-              <Text style={styles.attachmentHint}>
-                L’allegato verrà caricato automaticamente al salvataggio dell’intervento.
-              </Text>
+              <Text style={styles.attachmentHint}>{t('maintenanceForm.uploadHint')}</Text>
             ) : null}
           </View>
         )}
@@ -748,20 +753,20 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
         <ActionButton
           title={
             saving
-              ? 'Salvataggio in corso...'
+              ? t('maintenanceForm.saving')
               : mode === 'edit'
-                ? 'Salva modifiche'
-                : 'Salva intervento'
+                ? t('maintenanceForm.saveEdit')
+                : t('maintenanceForm.saveAdd')
           }
           onPress={handleSave}
           disabled={saving || picking}
           loading={saving}
-          loadingTitle="Salvataggio in corso..."
+          loadingTitle={t('maintenanceForm.saving')}
           fullWidth
           style={styles.saveBtn}
         />
         <ActionButton
-          title="Annulla"
+          title={t('maintenanceForm.cancel')}
           variant="secondary"
           onPress={() => navigation.goBack()}
           disabled={saving || picking}
@@ -781,16 +786,16 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
           <View style={styles.modalBackdrop}>
             <View style={styles.dateSheet}>
               <View style={styles.dateSheetHeader}>
-                <Text style={styles.dateSheetTitle}>Seleziona data</Text>
+                <Text style={styles.dateSheetTitle}>{t('maintenanceForm.iosDateModalTitle')}</Text>
                 <Pressable onPress={() => setDatePickerVisible(false)}>
-                  <Text style={styles.doneText}>Fine</Text>
+                  <Text style={styles.doneText}>{t('maintenanceForm.iosDateModalDone')}</Text>
                 </Pressable>
               </View>
               <DateTimePicker
                 value={fromDateValue(date)}
                 mode="date"
                 display="spinner"
-                locale="it-IT"
+                locale={getFormattingLocale()}
                 onValueChange={handleDateValueChange}
               />
             </View>
@@ -832,12 +837,12 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
             {/* Intestazione del Bottom Sheet */}
             <View style={styles.sheetHeader}>
               <View style={styles.sheetTitleWrap}>
-                <Text style={styles.sheetTitle}>Seleziona tipologia</Text>
-                <Text style={styles.sheetSubtitle}>Scegli la categoria del lavoro o del pagamento</Text>
+                <Text style={styles.sheetTitle}>{t('maintenanceForm.typeSheetTitle')}</Text>
+                <Text style={styles.sheetSubtitle}>{t('maintenanceForm.typeSheetSubtitle')}</Text>
               </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Chiudi selezione tipologia"
+                accessibilityLabel={t('maintenanceForm.typeSheetCloseAccessibility')}
                 onPress={() => setTypeSheetVisible(false)}
                 style={({ pressed }) => [styles.sheetCloseButton, pressed && styles.sheetCloseButtonPressed]}
               >
@@ -854,18 +859,21 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
             >
               {/* Sezione: MANUTENZIONE */}
               <View style={styles.sheetCategoryHeader}>
-                <Text style={styles.sheetCategoryTitle}>MANUTENZIONE</Text>
+                <Text style={styles.sheetCategoryTitle}>
+                  {t('maintenanceTypes.categories.maintenance')}
+                </Text>
               </View>
               {maintenanceOptions
                 .filter((opt) => opt.category === 'MANUTENZIONE')
                 .map((option) => {
                   const isSelected = type === option.label;
+                  const translatedOptionLabel = translateMaintenanceType(option.label);
                   return (
                     <Pressable
                       key={option.label}
                       accessibilityRole="radio"
                       accessibilityState={{ selected: isSelected }}
-                      accessibilityLabel={option.label}
+                      accessibilityLabel={translatedOptionLabel}
                       onPress={() => {
                         setType(option.label);
                         setTypeSheetVisible(false);
@@ -886,7 +894,7 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
                           />
                         </View>
                         <Text style={[styles.sheetItemText, isSelected && styles.sheetItemTextSelected]}>
-                          {option.label}
+                          {translatedOptionLabel}
                         </Text>
                       </View>
                       {isSelected ? (
@@ -900,18 +908,21 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
 
               {/* Sezione: PAGAMENTI */}
               <View style={[styles.sheetCategoryHeader, styles.sheetCategoryHeaderSpacing]}>
-                <Text style={styles.sheetCategoryTitle}>PAGAMENTI</Text>
+                <Text style={styles.sheetCategoryTitle}>
+                  {t('maintenanceTypes.categories.payments')}
+                </Text>
               </View>
               {maintenanceOptions
                 .filter((opt) => opt.category === 'PAGAMENTI')
                 .map((option) => {
                   const isSelected = type === option.label;
+                  const translatedOptionLabel = translateMaintenanceType(option.label);
                   return (
                     <Pressable
                       key={option.label}
                       accessibilityRole="radio"
                       accessibilityState={{ selected: isSelected }}
-                      accessibilityLabel={option.label}
+                      accessibilityLabel={translatedOptionLabel}
                       onPress={() => {
                         setType(option.label);
                         setTypeSheetVisible(false);
@@ -932,7 +943,7 @@ export const MaintenanceFormScreen: React.FC<Props> = ({ navigation, route }) =>
                           />
                         </View>
                         <Text style={[styles.sheetItemText, isSelected && styles.sheetItemTextSelected]}>
-                          {option.label}
+                          {translatedOptionLabel}
                         </Text>
                       </View>
                       {isSelected ? (

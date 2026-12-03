@@ -9,6 +9,7 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { AppColors, appRadius } from '../../theme/theme';
 import { useAppColors } from '../../theme/ThemeContext';
 
@@ -27,6 +28,7 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
   disabled = false,
   style,
 }) => {
+  const { t } = useTranslation();
   const colors = useAppColors();
   const styles = createStyles(colors);
   const isDisabled = disabled || loading;
@@ -36,7 +38,7 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
       onPress={onPress}
       disabled={isDisabled}
       accessibilityRole="button"
-      accessibilityLabel="Continua con Google"
+      accessibilityLabel={t('auth.googleButton.label')}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       style={({ pressed }) => [
         styles.button,
@@ -52,7 +54,7 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
           <Image source={GOOGLE_ICON} style={styles.googleIcon} resizeMode="contain" />
         )}
         <Text style={styles.label}>
-          {loading ? 'Accesso in corso...' : 'Continua con Google'}
+          {loading ? t('auth.googleButton.loading') : t('auth.googleButton.label')}
         </Text>
       </View>
     </Pressable>

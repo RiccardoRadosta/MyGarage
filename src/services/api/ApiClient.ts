@@ -2,6 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { ApiProblem } from './contracts';
+import i18n from '../../i18n';
 
 const ACCESS_TOKEN_KEY = 'mygarage-access-token';
 const REFRESH_TOKEN_KEY = 'mygarage-refresh-token';
@@ -96,7 +97,7 @@ export class ApiClient {
 
   async request<T>(path: string, options: RequestInit = {}, authenticated = true, retryAfterRefresh = true): Promise<T> {
     if (!this.baseUrl) {
-      throw new ApiError('API non configurata: imposta EXPO_PUBLIC_API_URL.', 0, 'API_NOT_CONFIGURED');
+      throw new ApiError(i18n.t('apiClientErrors.apiNotConfigured'), 0, 'API_NOT_CONFIGURED');
     }
 
     const headers = new Headers(options.headers);
@@ -139,7 +140,7 @@ export class ApiClient {
           errorMessage: error instanceof Error ? error.message : String(error),
         });
       }
-      throw new ApiError('Impossibile raggiungere il server. Controlla connessione e URL API.', 0, 'NETWORK_ERROR');
+      throw new ApiError(i18n.t('apiClientErrors.networkError'), 0, 'NETWORK_ERROR');
     }
 
     if (__DEV__ && isAttachmentRequest) {
@@ -176,7 +177,7 @@ export class ApiClient {
         console.info('[Allegati API] nessun allegato presente per questo intervento (404)');
       }
       throw new ApiError(
-        problem?.detail ?? problem?.title ?? `Richiesta non riuscita (${response.status}).`,
+        problem?.detail ?? problem?.title ?? i18n.t('apiClientErrors.requestFailed', { status: response.status }),
         response.status,
         problem?.code,
         problem?.fieldErrors,
@@ -188,7 +189,7 @@ export class ApiClient {
 
   async requestBinary(path: string, retryAfterRefresh = true): Promise<{ bytes: Uint8Array; contentType: string }> {
     if (!this.baseUrl) {
-      throw new ApiError('API non configurata: imposta EXPO_PUBLIC_API_URL.', 0, 'API_NOT_CONFIGURED');
+      throw new ApiError(i18n.t('apiClientErrors.apiNotConfigured'), 0, 'API_NOT_CONFIGURED');
     }
 
     const url = `${this.baseUrl}${path}`;
@@ -215,7 +216,7 @@ export class ApiClient {
           errorMessage: error instanceof Error ? error.message : String(error),
         });
       }
-      throw new ApiError('Impossibile raggiungere il server. Controlla connessione e URL API.', 0, 'NETWORK_ERROR');
+      throw new ApiError(i18n.t('apiClientErrors.networkError'), 0, 'NETWORK_ERROR');
     }
 
     const rawContentType = response.headers.get('Content-Type') || response.headers.get('content-type') || 'application/octet-stream';
@@ -242,7 +243,7 @@ export class ApiClient {
     if (!response.ok) {
       const problem = await response.json().catch(() => undefined) as ApiProblem | undefined;
       throw new ApiError(
-        problem?.detail ?? problem?.title ?? `Richiesta non riuscita (${response.status}).`,
+        problem?.detail ?? problem?.title ?? i18n.t('apiClientErrors.requestFailed', { status: response.status }),
         response.status,
         problem?.code,
         problem?.fieldErrors,

@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { CheckSquare, Square } from 'lucide-react-native';
 import {
   PRIVACY_POLICY_URL,
@@ -28,6 +29,7 @@ export const LegalConsentsField: React.FC<LegalConsentsFieldProps> = ({
   privacyError,
   disabled = false,
 }) => {
+  const { t } = useTranslation();
   const colors = useAppColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -36,7 +38,7 @@ export const LegalConsentsField: React.FC<LegalConsentsFieldProps> = ({
       <View style={styles.itemBlock}>
         <Pressable
           accessibilityRole="checkbox"
-          accessibilityLabel="Accetto i Termini di servizio"
+          accessibilityLabel={t('auth.legalConsents.termsAccessibility')}
           accessibilityState={{ checked: acceptedTerms, disabled }}
           disabled={disabled}
           onPress={onToggleTerms}
@@ -54,7 +56,7 @@ export const LegalConsentsField: React.FC<LegalConsentsFieldProps> = ({
             )}
           </View>
           <Text style={styles.label}>
-            Accetto i{' '}
+            {t('auth.legalConsents.termsPrefix')}{' '}
             <Text
               accessibilityRole="link"
               style={styles.link}
@@ -62,7 +64,7 @@ export const LegalConsentsField: React.FC<LegalConsentsFieldProps> = ({
                 void openLegalUrl(TERMS_OF_SERVICE_URL);
               }}
             >
-              Termini di servizio
+              {t('auth.legalConsents.termsLink')}
             </Text>
           </Text>
         </Pressable>
@@ -72,7 +74,7 @@ export const LegalConsentsField: React.FC<LegalConsentsFieldProps> = ({
       <View style={styles.itemBlock}>
         <Pressable
           accessibilityRole="checkbox"
-          accessibilityLabel="Ho preso visione dell'Informativa Privacy"
+          accessibilityLabel={t('auth.legalConsents.privacyAccessibility')}
           accessibilityState={{ checked: acceptedPrivacy, disabled }}
           disabled={disabled}
           onPress={onTogglePrivacy}
@@ -90,7 +92,7 @@ export const LegalConsentsField: React.FC<LegalConsentsFieldProps> = ({
             )}
           </View>
           <Text style={styles.label}>
-            Ho preso visione dell'
+            {t('auth.legalConsents.privacyPrefix')}
             <Text
               accessibilityRole="link"
               style={styles.link}
@@ -98,7 +100,7 @@ export const LegalConsentsField: React.FC<LegalConsentsFieldProps> = ({
                 void openLegalUrl(PRIVACY_POLICY_URL);
               }}
             >
-              Informativa Privacy
+              {t('auth.legalConsents.privacyLink')}
             </Text>
           </Text>
         </Pressable>

@@ -14,10 +14,13 @@ import { useAppColors } from '../../theme/ThemeContext';
 import { formatCurrency, getRecentMaintenanceRecords } from '../../utils/maintenance';
 import { navigateToPremium } from '../../utils/navigationUtils';
 import { Vehicle } from '../../types';
+import { useTranslation } from 'react-i18next';
+import { getTranslatedErrorMessage } from '../../i18n';
 
 type Props = NativeStackScreenProps<any>;
 
 export const HomeScreen: React.FC<Props> = ({ navigation }) => {
+  const { t } = useTranslation();
   const {
     user,
     vehicles,
@@ -89,7 +92,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       if (code === 'UPGRADE_REQUIRED') {
         void refreshPlan();
       }
-      setPrimaryErrorDialog(err?.message || 'Impossibile impostare il veicolo come principale. Riprova tra poco.');
+      setPrimaryErrorDialog(getTranslatedErrorMessage(err, 'home.primaryErrorFallback'));
     }
   };
 
@@ -102,11 +105,11 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
 
       {/* Intestazione */}
       <View style={styles.headerBlock}>
-        <Text style={styles.eyebrow}>IL MIO GARAGE</Text>
+        <Text style={styles.eyebrow}>{t('home.eyebrow')}</Text>
         <Text style={styles.greeting} numberOfLines={1}>
-          Ciao, {user?.name ?? 'utente'}
+          {t('home.greeting', { name: user?.name ?? t('home.defaultName') })}
         </Text>
-        <Text style={styles.subtitle}>Il tuo garage, sempre in ordine.</Text>
+        <Text style={styles.subtitle}>{t('home.subtitle')}</Text>
       </View>
 
       {/* Card della spesa registrata */}
@@ -115,7 +118,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           <ReceiptText size={20} color={colors.accent} strokeWidth={2} />
         </View>
         <View style={styles.costInfo}>
-          <Text style={styles.costLabel}>SPESA REGISTRATA</Text>
+          <Text style={styles.costLabel}>{t('home.recordedExpenseLabel')}</Text>
           <Text style={styles.costValue}>{formatCurrency(totalSpent)}</Text>
         </View>
       </View>
@@ -123,10 +126,10 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       {/* Sezione veicolo principale */}
       <View style={styles.sectionHeaderRow}>
         <View style={styles.sectionTitleBlock}>
-          <Text style={styles.sectionTitle}>Veicolo principale</Text>
+          <Text style={styles.sectionTitle}>{t('home.primarySectionTitle')}</Text>
         </View>
         <ActionButton
-          title="Aggiungi"
+          title={t('home.addCta')}
           variant="secondary"
           size="compact"
           icon={<Plus size={14} color={colors.primary} strokeWidth={2.4} />}
@@ -139,12 +142,10 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           <View style={styles.emptyIconWrap}>
             <CarFront size={30} color={colors.primary} strokeWidth={1.8} />
           </View>
-          <Text style={styles.emptyTitle}>Il tuo garage è vuoto</Text>
-          <Text style={styles.emptySubtitle}>
-            Aggiungi la tua prima auto o moto per iniziare a monitorare interventi e spese.
-          </Text>
+          <Text style={styles.emptyTitle}>{t('home.emptyGarage.title')}</Text>
+          <Text style={styles.emptySubtitle}>{t('home.emptyGarage.message')}</Text>
           <ActionButton
-            title="Aggiungi il primo veicolo"
+            title={t('home.emptyGarage.cta')}
             icon={<Plus size={16} color={colors.white} strokeWidth={2.4} />}
             onPress={handleAddVehiclePress}
           />
@@ -163,7 +164,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       {/* Sezione attività recenti */}
       <View style={[styles.sectionHeaderRow, styles.activitiesHeader]}>
         <View style={styles.sectionTitleBlock}>
-          <Text style={styles.sectionTitle}>Attività recenti</Text>
+          <Text style={styles.sectionTitle}>{t('home.recentActivity.sectionTitle')}</Text>
           {recentRecords.length > 0 ? (
             <View style={styles.countBadge}>
               <Text style={styles.countBadgeText}>{recentRecords.length}</Text>
@@ -172,11 +173,11 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Vedi tutte le attività"
+          accessibilityLabel={t('home.recentActivity.seeAllAccessibility')}
           style={({ pressed }) => [styles.link, pressed && styles.linkPressed]}
           onPress={() => navigation.navigate('ActivitiesTab')}
         >
-          <Text style={styles.linkText}>Vedi tutte</Text>
+          <Text style={styles.linkText}>{t('home.recentActivity.seeAll')}</Text>
           <ArrowRight size={14} color={colors.primary} strokeWidth={2.4} />
         </Pressable>
       </View>
@@ -184,7 +185,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       {recentRecords.length === 0 ? (
         <View style={styles.emptyActivitiesCard}>
           <Wrench size={18} color={colors.muted} strokeWidth={1.8} />
-          <Text style={styles.emptyActivitiesText}>Non hai ancora registrato interventi.</Text>
+          <Text style={styles.emptyActivitiesText}>{t('home.recentActivity.empty')}</Text>
         </View>
       ) : (
         <View style={styles.activitiesList}>
@@ -205,10 +206,10 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       {/* Welcome Dialog */}
       <AppDialog
         visible={welcomePending}
-        title="Benvenuto in Il Mio Garage!"
-        message="Il tuo account è pronto. Inizia ad aggiungere i tuoi veicoli e tieni sotto controllo manutenzioni, spese e interventi."
-        confirmLabel="Aggiungi un veicolo"
-        cancelLabel="Più tardi"
+        title={t('home.welcomeDialog.title')}
+        message={t('home.welcomeDialog.message')}
+        confirmLabel={t('home.welcomeDialog.confirm')}
+        cancelLabel={t('home.welcomeDialog.cancel')}
         tone="info"
         onConfirm={() => {
           dismissWelcome();
@@ -220,7 +221,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       {/* Primary Vehicle Error Dialog */}
       <AppDialog
         visible={primaryErrorDialog !== null}
-        title="Operazione non riuscita"
+        title={t('home.primaryErrorTitle')}
         message={primaryErrorDialog ?? ''}
         tone="danger"
         onDismiss={() => setPrimaryErrorDialog(null)}

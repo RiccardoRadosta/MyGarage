@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Eye, EyeOff, KeyRound, Lock, ShieldCheck } from 'lucide-react-native';
 import { TextInput } from 'react-native-paper';
 import { ScreenShell } from '../../components/common/ScreenShell';
@@ -11,10 +12,12 @@ import { authApi } from '../../services/api/api';
 import { ApiError } from '../../services/api/ApiClient';
 import { AppColors, appRadius, appShadows, appSpacing, appTypography } from '../../theme/theme';
 import { useAppColors } from '../../theme/ThemeContext';
+import { getTranslatedErrorMessage } from '../../i18n';
 
 type Props = NativeStackScreenProps<any>;
 
 export const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
+  const { t } = useTranslation();
   const colors = useAppColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -59,17 +62,17 @@ export const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
     const sanitizedToken = token.trim();
 
     if (!sanitizedToken) {
-      nextErrors.token = 'Inserisci il token di recupero ricevuto via email.';
+      nextErrors.token = t('auth.resetPassword.errors.tokenRequired');
     }
     if (!newPassword.trim()) {
-      nextErrors.newPassword = 'Crea una nuova password.';
+      nextErrors.newPassword = t('auth.resetPassword.errors.newPasswordRequired');
     } else if (newPassword.length < 8) {
-      nextErrors.newPassword = 'La nuova password deve contenere almeno 8 caratteri.';
+      nextErrors.newPassword = t('auth.resetPassword.errors.newPasswordMinLength');
     }
     if (!confirmPassword.trim()) {
-      nextErrors.confirmPassword = 'Conferma la nuova password.';
+      nextErrors.confirmPassword = t('auth.resetPassword.errors.confirmPasswordRequired');
     } else if (confirmPassword !== newPassword) {
-      nextErrors.confirmPassword = 'Le password non coincidono.';
+      nextErrors.confirmPassword = t('auth.resetPassword.errors.passwordMismatch');
     }
 
     setErrors(nextErrors);
@@ -83,31 +86,31 @@ export const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
       if (error instanceof ApiError) {
         if (error.status === 400) {
           setDialog({
-            title: 'Link non valido o scaduto',
-            message: 'Il link o il token per il recupero della password non è valido, è scaduto oppure è già stato utilizzato. Richiedi un nuovo link di recupero.',
-            confirmLabel: 'Richiedi nuovo link',
+            title: t('auth.resetPassword.errors.invalidLinkTitle'),
+            message: t('auth.resetPassword.errors.invalidLinkMessage'),
+            confirmLabel: t('auth.resetPassword.errors.requestNewLink'),
             onConfirm: () => navigation.navigate('ForgotPassword'),
           });
           return;
         }
         if (error.status === 429) {
           setDialog({
-            title: 'Troppe richieste',
-            message: 'Hai effettuato troppe richieste di recupero in poco tempo. Attendi qualche minuto prima di riprovare.',
+            title: t('auth.forgotPassword.errors.tooManyRequestsTitle'),
+            message: t('auth.forgotPassword.errors.tooManyRequestsMessage'),
           });
           return;
         }
         if (error.code === 'NETWORK_ERROR' || error.status === 0) {
           setDialog({
-            title: 'Errore di connessione',
-            message: 'Impossibile contattare il server. Controlla la tua connessione e riprova.',
+            title: t('auth.forgotPassword.errors.networkErrorTitle'),
+            message: t('errors.networkError'),
           });
           return;
         }
       }
       setDialog({
-        title: 'Reimpostazione non riuscita',
-        message: error instanceof Error ? error.message : 'Si è verificato un errore durante la reimpostazione della password. Riprova tra poco.',
+        title: t('auth.resetPassword.errors.failedTitle'),
+        message: getTranslatedErrorMessage(error, 'auth.resetPassword.errors.failedFallback'),
       });
     } finally {
       setIsSubmitting(false);
@@ -124,15 +127,15 @@ export const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
 
   return (
     <ScreenShell>
-      <ScreenContextHeader label="NUOVA PASSWORD" onBack={handleBack} />
+      <ScreenContextHeader label={t('auth.resetPassword.contextLabel')} onBack={handleBack} />
 
       {!isSuccess ? (
         <>
           <View style={styles.headerBlock}>
-            <Text style={styles.eyebrow}>MYGARAGE</Text>
-            <Text style={styles.title}>Reimposta la password</Text>
+            <Text style={styles.eyebrow}>{t('auth.resetPassword.eyebrow')}</Text>
+            <Text style={styles.title}>{t('auth.resetPassword.title')}</Text>
             <Text style={styles.subtitle}>
-              Scegli una nuova password sicura per il tuo account. Deve avere almeno 8 caratteri.
+              {t('auth.resetPassword.subtitle')}
             </Text>
           </View>
 
@@ -140,12 +143,12 @@ export const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
             {initialToken ? (
               <View style={styles.tokenDetectedBadge}>
                 <ShieldCheck size={18} color={colors.primary} strokeWidth={2.2} />
-                <Text style={styles.tokenDetectedText}>Link di recupero verificato</Text>
+                <Text style={styles.tokenDetectedText}>{t('auth.resetPassword.tokenVerified')}</Text>
               </View>
             ) : (
               <View style={styles.inputWrapper}>
                 <TextInput
-                  label="Token o codice di recupero"
+                  label={t('auth.resetPassword.tokenLabel')}
                   mode="outlined"
                   value={token}
                   onChangeText={(text) => {
@@ -166,7 +169,7 @@ export const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
 
             <View style={styles.inputWrapper}>
               <TextInput
-                label="Nuova password"
+                label={t('auth.resetPassword.newPasswordLabel')}
                 mode="outlined"
                 value={newPassword}
                 onChangeText={(text) => {
@@ -181,7 +184,7 @@ export const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
                 left={<TextInput.Icon icon={() => <Lock size={18} color={colors.primary} strokeWidth={2} />} />}
                 right={(
                   <TextInput.Icon
-                    accessibilityLabel={showPassword ? 'Nascondi password' : 'Mostra password'}
+                    accessibilityLabel={showPassword ? t('common.hidePassword') : t('common.showPassword')}
                     onPress={() => setShowPassword((visible) => !visible)}
                     icon={({ color, size }) => (
                       showPassword ? <EyeOff size={size} color={color} /> : <Eye size={size} color={color} />
@@ -194,7 +197,7 @@ export const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
 
             <View style={styles.inputWrapper}>
               <TextInput
-                label="Conferma nuova password"
+                label={t('auth.resetPassword.confirmPasswordLabel')}
                 mode="outlined"
                 value={confirmPassword}
                 onChangeText={(text) => {
@@ -209,7 +212,9 @@ export const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
                 left={<TextInput.Icon icon={() => <Lock size={18} color={colors.primary} strokeWidth={2} />} />}
                 right={(
                   <TextInput.Icon
-                    accessibilityLabel={showConfirmPassword ? 'Nascondi conferma password' : 'Mostra conferma password'}
+                    accessibilityLabel={
+                      showConfirmPassword ? t('common.hideConfirmPassword') : t('common.showConfirmPassword')
+                    }
                     onPress={() => setShowConfirmPassword((visible) => !visible)}
                     icon={({ color, size }) => (
                       showConfirmPassword ? <EyeOff size={size} color={color} /> : <Eye size={size} color={color} />
@@ -221,9 +226,9 @@ export const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
             </View>
 
             <ActionButton
-              title="Salva nuova password"
+              title={t('auth.resetPassword.submit')}
               loading={isSubmitting}
-              loadingTitle="Aggiornamento..."
+              loadingTitle={t('auth.resetPassword.submitting')}
               onPress={handleReset}
               fullWidth
               style={styles.button}
@@ -231,9 +236,9 @@ export const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
           </View>
 
           <Text style={styles.footerText}>
-            Ricordi la password?{' '}
+            {t('auth.resetPassword.rememberPassword')}{' '}
             <Text style={styles.link} onPress={() => navigation.navigate('Login')}>
-              Accedi
+              {t('auth.resetPassword.loginLink')}
             </Text>
           </Text>
         </>
@@ -242,16 +247,16 @@ export const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
           <View style={styles.iconWrap}>
             <CheckCircle2 size={36} color={colors.primary} strokeWidth={2.2} />
           </View>
-          <Text style={styles.successTitle}>Password reimpostata!</Text>
+          <Text style={styles.successTitle}>{t('auth.resetPassword.successTitle')}</Text>
           <Text style={styles.successMessage}>
-            La tua password è stata aggiornata con successo. Per motivi di sicurezza, tutte le sessioni precedenti sono state revocate.
+            {t('auth.resetPassword.successMessage')}
           </Text>
           <Text style={styles.hintMessage}>
-            Ora puoi effettuare l’accesso al tuo garage con le nuove credenziali.
+            {t('auth.resetPassword.successHint')}
           </Text>
 
           <ActionButton
-            title="Vai al login"
+            title={t('auth.resetPassword.goToLogin')}
             onPress={() => navigation.navigate('Login')}
             fullWidth
             style={styles.successAction}

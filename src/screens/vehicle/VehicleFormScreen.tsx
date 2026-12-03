@@ -22,6 +22,8 @@ import { useAppColors } from '../../theme/ThemeContext';
 import { VehicleIconId } from '../../types';
 import { formatMileage } from '../../utils/maintenance';
 import { navigateToPremium } from '../../utils/navigationUtils';
+import { useTranslation } from 'react-i18next';
+import { getTranslatedErrorMessage } from '../../i18n';
 
 type Props = NativeStackScreenProps<any>;
 
@@ -36,6 +38,7 @@ export const getCanonicalPlate = (value: string): string => {
 };
 
 export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
+  const { t, i18n } = useTranslation();
   const { addVehicle, updateVehicle, vehicles, requiresPrimarySelection, canAddVehicle, canWriteVehicle, refreshPlan, openPremiumModal } = useApp();
   const colors = useAppColors();
   const styles = createStyles(colors);
@@ -78,11 +81,10 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
     if (mode === 'create' && !canAddVehicle) {
       setDialog({
         tone: 'info',
-        title: 'Limite Piano Free',
-        message:
-          'Il piano Free consente di gestire un solo veicolo. Per aggiungere altri veicoli al tuo garage, passa al piano Premium.',
-        confirmLabel: 'Scopri Premium',
-        cancelLabel: 'Torna indietro',
+        title: t('vehicleForm.dialogs.freeLimitTitle'),
+        message: t('vehicleForm.dialogs.freeLimitMessage'),
+        confirmLabel: t('vehicleForm.dialogs.freeLimitConfirm'),
+        cancelLabel: t('vehicleForm.dialogs.freeLimitBack'),
         onConfirm: () => {
           setDialog(null);
           openPremiumModal();
@@ -101,10 +103,9 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
     if ((mode === 'edit' || mode === 'mileage') && vehicle && !canWriteVehicle(vehicle.id)) {
       setDialog({
         tone: 'info',
-        title: 'Veicolo in sola lettura',
-        message:
-          'Nel piano Free non è consentito modificare i dati o il chilometraggio di un veicolo secondario.',
-        confirmLabel: 'Torna indietro',
+        title: t('vehicleForm.dialogs.readOnlyTitle'),
+        message: t('vehicleForm.dialogs.readOnlyMessage'),
+        confirmLabel: t('vehicleForm.dialogs.readOnlyBack'),
         onConfirm: () => {
           setDialog(null);
           navigation.goBack();
@@ -115,25 +116,27 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
         },
       });
     }
-  }, [requiresPrimarySelection, mode, canAddVehicle, vehicle, canWriteVehicle]);
+  }, [requiresPrimarySelection, mode, canAddVehicle, vehicle, canWriteVehicle, t]);
 
   const screenTitle = isMileageMode
-    ? 'Aggiorna chilometraggio'
+    ? t('vehicleForm.titleMileage')
     : isDetailsMode
-      ? `Modifica ${vehicle ? `${vehicle.brand} ${vehicle.model}` : 'veicolo'}`
-      : 'Aggiungi al garage';
+      ? t('vehicleForm.titleEdit', {
+          target: vehicle ? `${vehicle.brand} ${vehicle.model}` : t('vehicleForm.titleEditFallback'),
+        })
+      : t('vehicleForm.titleAdd');
 
   const screenSubtitle = isMileageMode
-    ? 'Registra il valore corrente del contachilometri.'
+    ? t('vehicleForm.subtitleMileage')
     : isDetailsMode
-      ? 'Aggiorna le informazioni principali o la tipologia del veicolo.'
-      : 'Inserisci i dati del mezzo per iniziare a registrare manutenzioni e spese.';
+      ? t('vehicleForm.subtitleEdit')
+      : t('vehicleForm.subtitleAdd');
 
   const screenContextLabel = isMileageMode
-    ? 'CHILOMETRAGGIO'
+    ? t('vehicleForm.headerMileage')
     : isDetailsMode
-      ? 'MODIFICA VEICOLO'
-      : 'NUOVO VEICOLO';
+      ? t('vehicleForm.headerEdit')
+      : t('vehicleForm.headerAdd');
 
   useEffect(() => {
     if (vehicle) {
@@ -174,11 +177,10 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
     if (mode === 'create' && !canAddVehicle) {
       setDialog({
         tone: 'info',
-        title: 'Limite Piano Free',
-        message:
-          'Il piano Free consente di gestire un solo veicolo. Per aggiungere altri veicoli al tuo garage, passa al piano Premium.',
-        confirmLabel: 'Scopri Premium',
-        cancelLabel: 'Chiudi',
+        title: t('vehicleForm.dialogs.freeLimitTitle'),
+        message: t('vehicleForm.dialogs.freeLimitMessage'),
+        confirmLabel: t('vehicleForm.dialogs.freeLimitConfirm'),
+        cancelLabel: t('vehicleForm.dialogs.freeLimitClose'),
         onConfirm: () => {
           setDialog(null);
           openPremiumModal();
@@ -190,10 +192,9 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
     if ((mode === 'edit' || mode === 'mileage') && vehicle && !canWriteVehicle(vehicle.id)) {
       setDialog({
         tone: 'info',
-        title: 'Veicolo in sola lettura',
-        message:
-          'Nel piano Free non è consentito modificare i dati o il chilometraggio di un veicolo secondario.',
-        confirmLabel: 'Torna indietro',
+        title: t('vehicleForm.dialogs.readOnlyTitle'),
+        message: t('vehicleForm.dialogs.readOnlyMessage'),
+        confirmLabel: t('vehicleForm.dialogs.readOnlyBack'),
         onConfirm: () => {
           setDialog(null);
           navigation.goBack();
@@ -204,8 +205,8 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
 
     if (mode !== 'create' && !vehicle) {
       setDialog({
-        title: 'Veicolo non trovato',
-        message: 'Torna al garage e seleziona di nuovo il veicolo.',
+        title: t('vehicleForm.dialogs.notFoundTitle'),
+        message: t('vehicleForm.dialogs.notFoundMessage'),
         tone: 'danger',
       });
       return;
@@ -222,41 +223,41 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
     if (!isMileageMode) {
       // 1. Validazione Marca
       if (!trimmedBrand) {
-        nextErrors.brand = 'Inserisci la marca del veicolo.';
+        nextErrors.brand = t('vehicleForm.validation.brandRequired');
       } else if (trimmedBrand.length > 80) {
-        nextErrors.brand = 'La marca può contenere al massimo 80 caratteri.';
+        nextErrors.brand = t('vehicleForm.validation.brandMax');
       }
 
       // 2. Validazione Modello
       if (!trimmedModel) {
-        nextErrors.model = 'Inserisci il modello del veicolo.';
+        nextErrors.model = t('vehicleForm.validation.modelRequired');
       } else if (trimmedModel.length > 100) {
-        nextErrors.model = 'Il modello può contenere al massimo 100 caratteri.';
+        nextErrors.model = t('vehicleForm.validation.modelMax');
       }
 
       // 3. Validazione Anno
       const numericYear = Number(year.trim());
       if (!year.trim()) {
-        nextErrors.year = 'Seleziona l\'anno di immatricolazione.';
+        nextErrors.year = t('vehicleForm.validation.yearRequired');
       } else if (
         !Number.isInteger(numericYear) ||
         numericYear < MIN_YEAR ||
         numericYear > currentYear
       ) {
-        nextErrors.year = `Seleziona un anno valido tra il ${MIN_YEAR} e il ${currentYear}.`;
+        nextErrors.year = t('vehicleForm.validation.yearInvalid', { min: MIN_YEAR, max: currentYear });
       }
 
       // 4. Validazione Targa
       if (!cleanedPlate) {
-        nextErrors.plate = 'Inserisci la targa.';
+        nextErrors.plate = t('vehicleForm.validation.plateRequired');
       } else if (!/^[A-Z0-9 -]+$/.test(cleanedPlate)) {
-        nextErrors.plate = 'La targa contiene caratteri non ammessi (usa solo lettere, numeri, trattini e spazi).';
+        nextErrors.plate = t('vehicleForm.validation.plateInvalidChars');
       } else if (!/^[A-Z0-9]/.test(cleanedPlate) || !/[A-Z0-9]$/.test(cleanedPlate)) {
-        nextErrors.plate = 'La targa non può iniziare o terminare con spazi o trattini.';
+        nextErrors.plate = t('vehicleForm.validation.plateEdgeChars');
       } else if (cleanedPlate.length < 2) {
-        nextErrors.plate = 'La targa deve contenere almeno 2 caratteri.';
+        nextErrors.plate = t('vehicleForm.validation.plateMin');
       } else if (cleanedPlate.length > 20) {
-        nextErrors.plate = 'La targa può contenere al massimo 20 caratteri.';
+        nextErrors.plate = t('vehicleForm.validation.plateMax');
       } else {
         // Controllo unicità targa per il medesimo proprietario
         const canonical = getCanonicalPlate(cleanedPlate);
@@ -266,7 +267,7 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
         });
 
         if (isDuplicate) {
-          nextErrors.plate = 'Un veicolo con questa targa è già presente nel garage.';
+          nextErrors.plate = t('vehicleForm.validation.plateDuplicateLocal');
         }
       }
     }
@@ -274,15 +275,15 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
     // 5. Validazione Chilometraggio
     if (!isDetailsMode) {
       if (!cleanedMileage) {
-        nextErrors.mileage = 'Inserisci il chilometraggio.';
+        nextErrors.mileage = t('vehicleForm.validation.mileageRequired');
       } else if (cleanedMileage.includes('-')) {
-        nextErrors.mileage = 'Il chilometraggio non può essere negativo.';
+        nextErrors.mileage = t('vehicleForm.validation.mileageNegative');
       } else if (cleanedMileage.includes('.') || cleanedMileage.includes(',')) {
-        nextErrors.mileage = 'Inserisci un numero intero senza decimali.';
+        nextErrors.mileage = t('vehicleForm.validation.mileageNoDecimals');
       } else if (!/^\d+$/.test(cleanedMileage)) {
-        nextErrors.mileage = 'Inserisci solo cifre numeriche intere.';
+        nextErrors.mileage = t('vehicleForm.validation.mileageDigitsOnly');
       } else if (!Number.isSafeInteger(numericMileage) || numericMileage > 2000000) {
-        nextErrors.mileage = 'Inserisci un chilometraggio verosimile (max 2.000.000 km).';
+        nextErrors.mileage = t('vehicleForm.validation.mileageMax');
       }
     }
 
@@ -316,17 +317,17 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
 
         navigation.goBack();
       } catch (error) {
-        let title = 'Salvataggio non riuscito';
-        let message = 'Riprova tra poco.';
+        let title = t('vehicleForm.dialogs.saveFailedTitle');
+        let message = t('vehicleForm.dialogs.saveFailedFallback');
 
         if (error instanceof ApiError) {
           if (error.code === 'PRIMARY_VEHICLE_SELECTION_REQUIRED') {
             void refreshPlan();
             setDialog({
               tone: 'info',
-              title: 'Scelta obbligatoria',
-              message: 'È necessario selezionare prima il veicolo principale.',
-              confirmLabel: 'Seleziona veicolo',
+              title: t('vehicleForm.dialogs.primaryRequiredTitle'),
+              message: t('vehicleForm.dialogs.primaryRequiredMessage'),
+              confirmLabel: t('vehicleForm.dialogs.primaryRequiredConfirm'),
               onConfirm: () => {
                 setDialog(null);
                 navigation.navigate('PrimaryVehicleSelection');
@@ -338,10 +339,10 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
             void refreshPlan();
             setDialog({
               tone: 'info',
-              title: 'Funzionalità Premium',
-              message: error.message || 'Questa operazione richiede un piano Premium.',
-              confirmLabel: 'Scopri Premium',
-              cancelLabel: 'Chiudi',
+              title: t('vehicleForm.dialogs.premiumTitle'),
+              message: getTranslatedErrorMessage(error, 'vehicleForm.dialogs.premiumMessageFallback'),
+              confirmLabel: t('vehicleForm.dialogs.premiumConfirm'),
+              cancelLabel: t('vehicleForm.dialogs.premiumCancel'),
               onConfirm: () => {
                 setDialog(null);
                 openPremiumModal();
@@ -363,29 +364,75 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
             error.message.toLowerCase().includes('plate');
 
           if (isDuplicatePlate) {
-            title = 'Targa già registrata';
-            message = 'Un veicolo con questa targa è già presente nel tuo garage.';
+            title = t('vehicleForm.dialogs.duplicatePlateTitle');
+            message = t('vehicleForm.dialogs.duplicatePlateMessage');
             setErrors((prev) => ({
               ...prev,
-              plate: 'Targa già associata a un altro veicolo.',
+              plate: t('vehicleForm.dialogs.duplicatePlateField'),
             }));
           } else if (error.fieldErrors && error.fieldErrors.length > 0) {
+            const resolveServerFieldError = (field: string, code: string, rawMessage: string): string => {
+              if (i18n.language === 'it' && rawMessage?.trim()) {
+                return rawMessage;
+              }
+              const upperCode = (code || '').toUpperCase();
+              const isRequired =
+                upperCode.includes('REQUIRED') ||
+                upperCode.includes('NOT_BLANK') ||
+                upperCode.includes('NOT_NULL') ||
+                upperCode.includes('EMPTY');
+              const isMaxOrSize = upperCode.includes('MAX') || upperCode.includes('SIZE');
+
+              switch (field) {
+                case 'brand':
+                  if (isRequired) return t('vehicleForm.validation.brandRequired');
+                  if (isMaxOrSize) return t('vehicleForm.validation.brandMax');
+                  return t('vehicleForm.validation.brandInvalid');
+                case 'model':
+                  if (isRequired) return t('vehicleForm.validation.modelRequired');
+                  if (isMaxOrSize) return t('vehicleForm.validation.modelMax');
+                  return t('vehicleForm.validation.modelInvalid');
+                case 'year':
+                  if (isRequired) return t('vehicleForm.validation.yearRequired');
+                  return t('vehicleForm.validation.yearInvalid', { min: MIN_YEAR, max: currentYear });
+                case 'plate':
+                  if (upperCode.includes('DUPLICATE') || upperCode.includes('EXISTS')) {
+                    return t('vehicleForm.dialogs.duplicatePlateField');
+                  }
+                  if (isRequired) return t('vehicleForm.validation.plateRequired');
+                  if (upperCode.includes('PATTERN')) return t('vehicleForm.validation.plateInvalidChars');
+                  if (isMaxOrSize) return t('vehicleForm.validation.plateMax');
+                  return t('vehicleForm.validation.plateInvalid');
+                case 'mileage':
+                  if (isRequired) return t('vehicleForm.validation.mileageRequired');
+                  if (upperCode.includes('MIN') || upperCode.includes('POSITIVE')) {
+                    return t('vehicleForm.validation.mileageNegative');
+                  }
+                  if (upperCode.includes('MAX')) return t('vehicleForm.validation.mileageMax');
+                  return t('vehicleForm.validation.mileageInvalid');
+                default:
+                  return '';
+              }
+            };
+
             const serverErrors: typeof errors = {};
             error.fieldErrors.forEach((fe) => {
-              if (fe.field === 'brand') serverErrors.brand = fe.message;
-              if (fe.field === 'model') serverErrors.model = fe.message;
-              if (fe.field === 'year') serverErrors.year = fe.message;
-              if (fe.field === 'plate') serverErrors.plate = fe.message;
-              if (fe.field === 'mileage') serverErrors.mileage = fe.message;
+              const resolved = resolveServerFieldError(fe.field, fe.code, fe.message);
+              if (!resolved) return;
+              if (fe.field === 'brand') serverErrors.brand = resolved;
+              if (fe.field === 'model') serverErrors.model = resolved;
+              if (fe.field === 'year') serverErrors.year = resolved;
+              if (fe.field === 'plate') serverErrors.plate = resolved;
+              if (fe.field === 'mileage') serverErrors.mileage = resolved;
             });
             setErrors((prev) => ({ ...prev, ...serverErrors }));
-            title = 'Dati non validi';
-            message = error.message || 'Verifica i campi evidenziati in rosso.';
+            title = t('vehicleForm.dialogs.invalidDataTitle');
+            message = getTranslatedErrorMessage(error, 'vehicleForm.dialogs.invalidDataFallback');
           } else {
-            message = error.message;
+            message = getTranslatedErrorMessage(error, 'vehicleForm.dialogs.saveFailedFallback');
           }
-        } else if (error instanceof Error) {
-          message = error.message;
+        } else {
+          message = getTranslatedErrorMessage(error, 'vehicleForm.dialogs.saveFailedFallback');
         }
 
         setDialog({
@@ -400,11 +447,14 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
 
     if (isMileageMode && vehicle && numericMileage < vehicle.mileage) {
       setDialog({
-        title: 'Chilometraggio inferiore',
-        message: `Il valore inserito (${formatMileage(numericMileage)}) è inferiore a quello attualmente registrato (${formatMileage(vehicle.mileage)}).\n\nConfermi di voler correggere il chilometraggio del veicolo?`,
+        title: t('vehicleForm.dialogs.lowerMileageTitle'),
+        message: t('vehicleForm.dialogs.lowerMileageMessage', {
+          entered: formatMileage(numericMileage),
+          current: formatMileage(vehicle.mileage),
+        }),
         tone: 'info',
-        confirmLabel: 'Conferma e salva',
-        cancelLabel: 'Annulla',
+        confirmLabel: t('vehicleForm.dialogs.lowerMileageConfirm'),
+        cancelLabel: t('vehicleForm.dialogs.lowerMileageCancel'),
         onConfirm: () => {
           void executeSave();
         },
@@ -425,7 +475,7 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
         />
 
         <View style={styles.headerBlock}>
-          <Text style={styles.eyebrow}>IL MIO GARAGE</Text>
+          <Text style={styles.eyebrow}>{t('vehicleForm.eyebrow')}</Text>
           <Text style={styles.title}>{screenTitle}</Text>
           <Text style={styles.subtitle}>{screenSubtitle}</Text>
         </View>
@@ -437,7 +487,7 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
               <Gauge size={22} color={colors.primary} strokeWidth={2} />
             </View>
             <View style={styles.mileageCopy}>
-              <Text style={styles.currentMileageLabel}>Ultimo chilometraggio registrato</Text>
+              <Text style={styles.currentMileageLabel}>{t('vehicleForm.currentMileageLabel')}</Text>
               <Text style={styles.currentMileageValue}>
                 {formatMileage(vehicle.mileage)}
               </Text>
@@ -451,16 +501,17 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
             <>
               {/* Selezione Icona / Tipo di Veicolo */}
               <View style={styles.fieldSection}>
-                <Text style={styles.fieldLabel}>Tipo di veicolo</Text>
+                <Text style={styles.fieldLabel}>{t('vehicleForm.typeLabel')}</Text>
                 <View style={styles.iconOptionsGrid}>
                   {vehicleIconOptions.map(({ id, label }) => {
                     const selected = vehicleIcon === id;
+                    const translatedLabel = t(`vehicleForm.icons.${id}`, { defaultValue: label });
                     return (
                       <Pressable
                         key={id}
                         accessibilityRole="radio"
                         accessibilityState={{ selected }}
-                        accessibilityLabel={`${label}${id === 'car' ? ' laterale' : ''}`}
+                        accessibilityLabel={`${translatedLabel}${id === 'car' ? t('vehicleForm.sideViewAccessibilitySuffix') : ''}`}
                         onPress={() => setVehicleIcon(id)}
                         style={({ pressed }) => [
                           styles.iconOption,
@@ -482,7 +533,7 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
                             ]}
                             numberOfLines={1}
                           >
-                            {id === 'car' ? 'SUV' : label}
+                            {translatedLabel}
                           </Text>
                         </View>
                         {selected ? (
@@ -500,7 +551,7 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
               <View style={styles.inputWrapper}>
                 <TextInput
                   style={styles.input}
-                  label="Marca"
+                  label={t('vehicleForm.brandLabel')}
                   mode="outlined"
                   value={brand}
                   onChangeText={(val) => {
@@ -527,7 +578,7 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
               <View style={styles.inputWrapper}>
                 <TextInput
                   style={styles.input}
-                  label="Modello"
+                  label={t('vehicleForm.modelLabel')}
                   mode="outlined"
                   value={model}
                   onChangeText={(val) => {
@@ -558,8 +609,8 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
                     accessibilityRole="button"
                     accessibilityLabel={
                       year
-                        ? `Anno di immatricolazione: ${year}. Tocca per modificare.`
-                        : 'Seleziona anno di immatricolazione'
+                        ? t('vehicleForm.yearAccessibilityValue', { year })
+                        : t('vehicleForm.yearAccessibilityEmpty')
                     }
                     onPress={() => setYearPickerVisible(true)}
                     style={({ pressed }) => [
@@ -569,7 +620,7 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
                     ]}
                   >
                     <View style={styles.yearPickerContent}>
-                      <Text style={styles.yearPickerLabel}>Anno</Text>
+                      <Text style={styles.yearPickerLabel}>{t('vehicleForm.yearLabel')}</Text>
                       <Text
                         style={[
                           styles.yearPickerValue,
@@ -577,7 +628,7 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
                         ]}
                         numberOfLines={1}
                       >
-                        {year || 'Seleziona'}
+                        {year || t('vehicleForm.yearPlaceholder')}
                       </Text>
                     </View>
                     <CalendarDays
@@ -593,7 +644,7 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
                 <View style={styles.splitRight}>
                   <TextInput
                     style={styles.input}
-                    label="Targa"
+                    label={t('vehicleForm.plateLabel')}
                     mode="outlined"
                     value={plate}
                     onChangeText={(val) => {
@@ -628,7 +679,11 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
             <View style={styles.inputWrapper}>
               <TextInput
                 style={styles.input}
-                label={isMileageMode ? 'Nuovo chilometraggio (km)' : 'Chilometraggio attuale (km)'}
+                label={
+                  isMileageMode
+                    ? t('vehicleForm.mileageLabelEdit')
+                    : t('vehicleForm.mileageLabelCreate')
+                }
                 mode="outlined"
                 value={mileage}
                 onChangeText={(val) => {
@@ -655,20 +710,20 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
             <ActionButton
               title={
                 isMileageMode
-                  ? 'Aggiorna chilometraggio'
+                  ? t('vehicleForm.saveMileage')
                   : isDetailsMode
-                    ? 'Salva dettagli'
-                    : 'Salva veicolo'
+                    ? t('vehicleForm.saveEdit')
+                    : t('vehicleForm.saveAdd')
               }
               loading={isSaving}
-              loadingTitle="Salvataggio..."
+              loadingTitle={t('vehicleForm.saving')}
               onPress={handleSave}
               disabled={isSaving}
               style={styles.mainButton}
             />
 
             <ActionButton
-              title="Annulla"
+              title={t('vehicleForm.cancel')}
               variant="secondary"
               disabled={isSaving}
               onPress={() => navigation.goBack()}
@@ -699,14 +754,14 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
             {/* Header del Modal */}
             <View style={styles.modalHeader}>
               <View style={styles.modalTitleWrap}>
-                <Text style={styles.modalTitle}>Anno di immatricolazione</Text>
+                <Text style={styles.modalTitle}>{t('vehicleForm.yearModal.title')}</Text>
                 <Text style={styles.modalSubtitle}>
-                  Seleziona l'anno del veicolo ({MIN_YEAR} – {currentYear})
+                  {t('vehicleForm.yearModal.subtitle', { min: MIN_YEAR, max: currentYear })}
                 </Text>
               </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Chiudi selettore anno"
+                accessibilityLabel={t('vehicleForm.yearModal.closeAccessibility')}
                 onPress={() => {
                   setYearPickerVisible(false);
                   setYearSearch('');
@@ -722,7 +777,7 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
               <Search size={16} color={colors.muted} style={styles.modalSearchIcon} />
               <TextInput
                 style={styles.modalSearchInput}
-                placeholder="Cerca anno (es. 2018)"
+                placeholder={t('vehicleForm.yearModal.searchPlaceholder')}
                 placeholderTextColor={colors.muted}
                 value={yearSearch}
                 onChangeText={setYearSearch}
@@ -790,7 +845,7 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
               }}
               ListEmptyComponent={
                 <View style={styles.yearListEmpty}>
-                  <Text style={styles.yearListEmptyText}>Nessun anno trovato</Text>
+                  <Text style={styles.yearListEmptyText}>{t('vehicleForm.yearModal.empty')}</Text>
                 </View>
               }
             />
@@ -798,7 +853,7 @@ export const VehicleFormScreen: React.FC<Props> = ({ navigation, route }) => {
             {/* Pulsante Annulla footer */}
             <View style={styles.modalFooter}>
               <ActionButton
-                title="Chiudi"
+                title={t('vehicleForm.yearModal.close')}
                 variant="secondary"
                 onPress={() => {
                   setYearPickerVisible(false);

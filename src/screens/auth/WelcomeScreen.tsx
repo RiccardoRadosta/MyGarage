@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { ShieldCheck } from 'lucide-react-native';
 import { ScreenShell } from '../../components/common/ScreenShell';
 import { ActionButton } from '../../components/common/ActionButton';
@@ -8,10 +9,12 @@ import { AppDialog } from '../../components/common/AppDialog';
 import { useApp } from '../../store/AppContext';
 import { AppColors, appRadius, appShadows, appSpacing, appTypography } from '../../theme/theme';
 import { useAppColors, useThemePreference } from '../../theme/ThemeContext';
+import i18n from '../../i18n';
 
 type Props = NativeStackScreenProps<any>;
 
 export const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
+  const { t } = useTranslation();
   const { accountDeletedMessage, clearAccountDeletedMessage } = useApp();
   const colors = useAppColors();
   const { isDarkMode } = useThemePreference();
@@ -25,17 +28,17 @@ export const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
     <ScreenShell>
       <View style={styles.container}>
         <View style={styles.logoWrap}>
-          <Text style={styles.eyebrow}>BENVENUTO IN</Text>
+          <Text style={styles.eyebrow}>{t('auth.welcome.eyebrow')}</Text>
           <View style={styles.brandLogoWrap}>
             <Image
               source={logoSource}
               style={styles.brandLogo}
               resizeMode="contain"
               accessibilityRole="image"
-              accessibilityLabel="Logo MyGarage"
+              accessibilityLabel={t('common.logoAlt')}
             />
           </View>
-          <Text style={styles.subtitle}>Il tuo garage sempre sotto controllo.</Text>
+          <Text style={styles.subtitle}>{t('auth.welcome.subtitle')}</Text>
         </View>
 
         <View style={styles.card}>
@@ -44,9 +47,9 @@ export const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
               <ShieldCheck size={22} color={colors.primary} strokeWidth={2.2} />
             </View>
             <View style={styles.featureCopy}>
-              <Text style={styles.featureTitle}>Gestione Completa</Text>
+              <Text style={styles.featureTitle}>{t('auth.welcome.featureTitle')}</Text>
               <Text style={styles.featureText}>
-                Registra veicoli, interventi, scadenze e costi in un unico posto sicuro e ordinato.
+                {t('auth.welcome.featureText')}
               </Text>
             </View>
           </View>
@@ -54,13 +57,13 @@ export const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
 
         <View style={styles.actionBlock}>
           <ActionButton
-            title="Accedi"
+            title={t('auth.welcome.loginCta')}
             onPress={() => navigation.navigate('Login')}
             fullWidth
             style={styles.button}
           />
           <ActionButton
-            title="Crea account"
+            title={t('auth.welcome.registerCta')}
             variant="secondary"
             onPress={() => navigation.navigate('Register')}
             fullWidth
@@ -71,9 +74,15 @@ export const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
 
       <AppDialog
         visible={accountDeletedMessage !== null}
-        title="Account eliminato"
-        message={accountDeletedMessage ?? ''}
-        confirmLabel="OK"
+        title={t('auth.welcome.accountDeletedTitle')}
+        message={
+          accountDeletedMessage
+            ? i18n.language === 'it'
+              ? accountDeletedMessage
+              : t('auth.welcome.accountDeletedFallback')
+            : ''
+        }
+        confirmLabel={t('common.ok')}
         tone="info"
         onDismiss={clearAccountDeletedMessage}
       />

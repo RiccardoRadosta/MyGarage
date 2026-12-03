@@ -32,6 +32,8 @@ import { AppColors, appRadius, appShadows, appSpacing, appTypography } from '../
 import { useAppColors } from '../../theme/ThemeContext';
 import { formatCurrency, formatDate, formatMileage } from '../../utils/maintenance';
 import { navigateToPremium } from '../../utils/navigationUtils';
+import { useTranslation } from 'react-i18next';
+import { getTranslatedErrorMessage, translateMaintenanceType } from '../../i18n';
 
 type Props = NativeStackScreenProps<any>;
 
@@ -64,6 +66,7 @@ const getMaintenanceIcon = (type: string) => {
 };
 
 export const MaintenanceDetailScreen: React.FC<Props> = ({ navigation, route }) => {
+  const { t } = useTranslation();
   const { maintenanceId } = route.params ?? {};
   const { maintenanceRecords, deleteMaintenance, vehicles, canWriteMaintenanceForVehicle, requiresPrimarySelection, refreshPlan, openPremiumModal } = useApp();
   const colors = useAppColors();
@@ -77,14 +80,12 @@ export const MaintenanceDetailScreen: React.FC<Props> = ({ navigation, route }) 
   if (!record) {
     return (
       <ScreenShell>
-        <ScreenContextHeader label="DETTAGLIO INTERVENTO" onBack={() => navigation.goBack()} />
+        <ScreenContextHeader label={t('maintenanceDetail.headerLabel')} onBack={() => navigation.goBack()} />
         <View style={styles.notFoundCard}>
-          <Text style={styles.notFoundTitle}>Intervento non trovato</Text>
-          <Text style={styles.notFoundSubtitle}>
-            L'intervento selezionato potrebbe essere stato eliminato o non è più disponibile.
-          </Text>
+          <Text style={styles.notFoundTitle}>{t('maintenanceDetail.notFound.title')}</Text>
+          <Text style={styles.notFoundSubtitle}>{t('maintenanceDetail.notFound.message')}</Text>
           <ActionButton
-            title="Torna indietro"
+            title={t('maintenanceDetail.notFound.back')}
             variant="secondary"
             onPress={() => navigation.goBack()}
             style={styles.notFoundButton}
@@ -103,9 +104,9 @@ export const MaintenanceDetailScreen: React.FC<Props> = ({ navigation, route }) 
         void refreshPlan();
         setDialog({
           tone: 'info',
-          title: 'Scelta obbligatoria',
-          message: 'È necessario selezionare prima il veicolo principale.',
-          confirmLabel: 'Seleziona veicolo',
+          title: t('maintenanceDetail.dialogs.primaryRequiredTitle'),
+          message: t('maintenanceDetail.dialogs.primaryRequiredMessage'),
+          confirmLabel: t('maintenanceDetail.dialogs.primaryRequiredConfirm'),
           onConfirm: () => {
             setDialog(null);
             navigation.navigate('PrimaryVehicleSelection');
@@ -117,10 +118,10 @@ export const MaintenanceDetailScreen: React.FC<Props> = ({ navigation, route }) 
         void refreshPlan();
         setDialog({
           tone: 'info',
-          title: 'Funzionalità Premium',
-          message: error.message || 'Questa operazione richiede un piano Premium.',
-          confirmLabel: 'Scopri Premium',
-          cancelLabel: 'Chiudi',
+          title: t('maintenanceDetail.dialogs.premiumTitle'),
+          message: getTranslatedErrorMessage(error, 'maintenanceDetail.dialogs.premiumMessageFallback'),
+          confirmLabel: t('maintenanceDetail.dialogs.premiumConfirm'),
+          cancelLabel: t('maintenanceDetail.dialogs.premiumCancel'),
           onConfirm: () => {
             setDialog(null);
             openPremiumModal();
@@ -129,8 +130,8 @@ export const MaintenanceDetailScreen: React.FC<Props> = ({ navigation, route }) 
         return;
       }
       setDialog({
-        title: 'Eliminazione non riuscita',
-        message: error instanceof Error ? error.message : 'Riprova tra poco.',
+        title: t('maintenanceDetail.dialogs.deleteErrorTitle'),
+        message: getTranslatedErrorMessage(error, 'maintenanceDetail.dialogs.deleteErrorFallback'),
       });
     }
   };
@@ -139,18 +140,17 @@ export const MaintenanceDetailScreen: React.FC<Props> = ({ navigation, route }) 
     if (!isWritable) {
       setDialog({
         tone: 'info',
-        title: 'Operazione non consentita',
-        message:
-          'Nel piano Free non è consentito eliminare interventi associati a un veicolo secondario.',
-        confirmLabel: 'Chiudi',
+        title: t('maintenanceDetail.dialogs.notAllowedTitle'),
+        message: t('maintenanceDetail.dialogs.notAllowedMessage'),
+        confirmLabel: t('maintenanceDetail.dialogs.close'),
       });
       return;
     }
     setDialog({
       tone: 'danger',
-      title: 'Elimina intervento',
-      message: 'Vuoi eliminare questo intervento? L’operazione non può essere annullata.',
-      confirmLabel: 'Elimina',
+      title: t('maintenanceDetail.dialogs.deleteTitle'),
+      message: t('maintenanceDetail.dialogs.deleteMessage'),
+      confirmLabel: t('maintenanceDetail.dialogs.deleteConfirm'),
       onConfirm: () => {
         void removeMaintenance();
       },
@@ -164,12 +164,12 @@ export const MaintenanceDetailScreen: React.FC<Props> = ({ navigation, route }) 
   return (
     <ScreenShell>
       {/* Intestazione di navigazione */}
-      <ScreenContextHeader label="DETTAGLIO INTERVENTO" onBack={() => navigation.goBack()} />
+      <ScreenContextHeader label={t('maintenanceDetail.headerLabel')} onBack={() => navigation.goBack()} />
 
       {/* Intestazione di sezione con eyebrow */}
       <View style={styles.headerBlock}>
-        <Text style={styles.eyebrow}>IL MIO GARAGE</Text>
-        <Text style={styles.screenTitle}>Dettaglio intervento</Text>
+        <Text style={styles.eyebrow}>{t('maintenanceDetail.eyebrow')}</Text>
+        <Text style={styles.screenTitle}>{t('maintenanceDetail.screenTitle')}</Text>
       </View>
 
       {/* Avviso Veicolo Secondario in sola consultazione */}
@@ -178,9 +178,7 @@ export const MaintenanceDetailScreen: React.FC<Props> = ({ navigation, route }) 
           <View style={styles.readOnlyNoticeIconWrap}>
             <Info size={16} color={colors.primary} />
           </View>
-          <Text style={styles.readOnlyNoticeText}>
-            Veicolo secondario (Piano Free) — Questo intervento è in sola consultazione. Le modifiche e l'eliminazione sono consentite solo sul veicolo principale.
-          </Text>
+          <Text style={styles.readOnlyNoticeText}>{t('maintenanceDetail.readOnlyNotice')}</Text>
         </View>
       ) : null}
 
@@ -192,7 +190,7 @@ export const MaintenanceDetailScreen: React.FC<Props> = ({ navigation, route }) 
           </View>
           <View style={styles.heroCopy}>
             <Text style={styles.heroTitle} numberOfLines={2}>
-              {record.type}
+              {translateMaintenanceType(record.type)}
             </Text>
             {hasCustomDesc ? (
               <Text style={styles.heroCustomDesc} numberOfLines={2}>
@@ -234,7 +232,7 @@ export const MaintenanceDetailScreen: React.FC<Props> = ({ navigation, route }) 
             {formatDate(record.date)}
           </Text>
           <Text style={styles.metricLabel} numberOfLines={1}>
-            Data
+            {t('maintenanceDetail.dateLabel')}
           </Text>
         </View>
 
@@ -247,7 +245,7 @@ export const MaintenanceDetailScreen: React.FC<Props> = ({ navigation, route }) 
             {formatMileage(record.mileage)}
           </Text>
           <Text style={styles.metricLabel} numberOfLines={1}>
-            Chilometri
+            {t('maintenanceDetail.mileageLabel')}
           </Text>
         </View>
 
@@ -264,7 +262,7 @@ export const MaintenanceDetailScreen: React.FC<Props> = ({ navigation, route }) 
             {formatCurrency(record.cost)}
           </Text>
           <Text style={styles.metricLabel} numberOfLines={1}>
-            Costo
+            {t('maintenanceDetail.costLabel')}
           </Text>
         </View>
       </View>
@@ -274,7 +272,7 @@ export const MaintenanceDetailScreen: React.FC<Props> = ({ navigation, route }) 
         <View style={styles.notesCard}>
           <View style={styles.notesHeader}>
             <FileText size={16} color={colors.primary} strokeWidth={2} />
-            <Text style={styles.notesTitle}>Note dell'intervento</Text>
+            <Text style={styles.notesTitle}>{t('maintenanceDetail.notesTitle')}</Text>
           </View>
           <Text style={styles.notesText}>{record.notes.trim()}</Text>
         </View>
@@ -292,7 +290,7 @@ export const MaintenanceDetailScreen: React.FC<Props> = ({ navigation, route }) 
       {/* 5. Azione Primaria: Modifica Intervento (solo se scrivibile) */}
       {isWritable ? (
         <ActionButton
-          title="Modifica intervento"
+          title={t('maintenanceDetail.editCta')}
           icon={<PencilLine size={16} color={colors.white} strokeWidth={2.2} />}
           onPress={() =>
             navigation.navigate('MaintenanceForm', {
@@ -308,9 +306,9 @@ export const MaintenanceDetailScreen: React.FC<Props> = ({ navigation, route }) 
       {/* 6. Gestione / Zona Pericolo: Elimina Intervento (solo se scrivibile) */}
       {isWritable ? (
         <View style={styles.dangerZone}>
-          <Text style={styles.dangerEyebrow}>GESTIONE INTERVENTO</Text>
+          <Text style={styles.dangerEyebrow}>{t('maintenanceDetail.dangerEyebrow')}</Text>
           <ActionButton
-            title="Elimina intervento"
+            title={t('maintenanceDetail.deleteCta')}
             variant="danger"
             icon={<Trash2 size={16} color={colors.danger} strokeWidth={2} />}
             onPress={handleDelete}

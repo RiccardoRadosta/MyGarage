@@ -3,6 +3,7 @@ import {
   isErrorWithCode,
   statusCodes,
 } from '@react-native-google-signin/google-signin';
+import i18n from '../i18n';
 
 let isInitialized = false;
 
@@ -30,7 +31,7 @@ export const signInWithGoogle = async (
 ): Promise<GoogleSignInResult> => {
   const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
   if (!webClientId) {
-    throw new Error('Google Client ID non configurato. Imposta EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID.');
+    throw new Error(i18n.t('googleAuthErrors.missingClientId'));
   }
 
   initGoogleSignIn();
@@ -41,9 +42,7 @@ export const signInWithGoogle = async (
   // così da mostrare sempre il selettore account Google a ogni tentativo
   const signedOut = await signOutGoogle();
   if (!signedOut && options?.requireFreshAccountSelection) {
-    throw new Error(
-      'Impossibile disconnettere la sessione Google precedente prima della ri-autenticazione. Riprova.',
-    );
+    throw new Error(i18n.t('googleAuthErrors.signOutBeforeReauthFailed'));
   }
 
   try {
@@ -57,7 +56,7 @@ export const signInWithGoogle = async (
       const idToken = response.data.idToken;
       if (!idToken) {
         await signOutGoogle();
-        throw new Error('Token Google mancante nella risposta del dispositivo.');
+        throw new Error(i18n.t('googleAuthErrors.missingIdToken'));
       }
       const email = response.data.user?.email?.trim() || null;
       return { success: true, idToken, email };
@@ -70,10 +69,10 @@ export const signInWithGoogle = async (
         return { success: false, cancelled: true };
       }
       if (error.code === statusCodes.IN_PROGRESS) {
-        throw new Error('Accesso con Google già in corso. Attendi qualche istante.');
+        throw new Error(i18n.t('googleAuthErrors.signInInProgress'));
       }
       if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
-        throw new Error('Google Play Services non disponibili o non aggiornati sul dispositivo.');
+        throw new Error(i18n.t('googleAuthErrors.playServicesUnavailable'));
       }
     }
     await signOutGoogle();

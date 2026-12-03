@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import { Linking, Platform, View } from 'react-native';
 import { BottomTabBar, BottomTabBarProps, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import {
   createNavigationContainerRef,
   DefaultTheme,
@@ -105,6 +106,7 @@ const MainTabBar: React.FC<BottomTabBarProps> = (props) => {
 const MainTabs = () => {
   const { isDarkMode } = useThemePreference();
   const colors = getAppColors(isDarkMode);
+  const { t } = useTranslation();
 
   return (
     <Tab.Navigator
@@ -134,11 +136,11 @@ const MainTabs = () => {
         },
       })}
     >
-      <Tab.Screen name="HomeTab" component={HomeScreen} options={{ title: 'Home' }} />
-      <Tab.Screen name="GarageTab" component={GarageScreen} options={{ title: 'Garage' }} />
-      <Tab.Screen name="ActivitiesTab" component={MaintenanceActivityScreen} options={{ title: 'Attività' }} />
-      <Tab.Screen name="CostsTab" component={CostsScreen} options={{ title: 'Costi' }} />
-      <Tab.Screen name="ProfileTab" component={ProfileScreen} options={{ title: 'Profilo' }} />
+      <Tab.Screen name="HomeTab" component={HomeScreen} options={{ title: t('navigation.tabs.home') }} />
+      <Tab.Screen name="GarageTab" component={GarageScreen} options={{ title: t('navigation.tabs.garage') }} />
+      <Tab.Screen name="ActivitiesTab" component={MaintenanceActivityScreen} options={{ title: t('navigation.tabs.activities') }} />
+      <Tab.Screen name="CostsTab" component={CostsScreen} options={{ title: t('navigation.tabs.costs') }} />
+      <Tab.Screen name="ProfileTab" component={ProfileScreen} options={{ title: t('navigation.tabs.profile') }} />
     </Tab.Navigator>
   );
 };

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { Mail, MailCheck } from 'lucide-react-native';
 import { TextInput } from 'react-native-paper';
 import { ScreenShell } from '../../components/common/ScreenShell';
@@ -11,12 +12,14 @@ import { authApi } from '../../services/api/api';
 import { ApiError } from '../../services/api/ApiClient';
 import { AppColors, appRadius, appShadows, appSpacing, appTypography } from '../../theme/theme';
 import { useAppColors } from '../../theme/ThemeContext';
+import { getTranslatedErrorMessage } from '../../i18n';
 
 type Props = NativeStackScreenProps<any>;
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
+  const { t } = useTranslation();
   const colors = useAppColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -45,11 +48,11 @@ export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail) {
-      setEmailError('Inserisci il tuo indirizzo email.');
+      setEmailError(t('auth.forgotPassword.errors.emailRequired'));
       return;
     }
     if (!EMAIL_REGEX.test(trimmedEmail)) {
-      setEmailError('Inserisci un indirizzo email valido.');
+      setEmailError(t('auth.forgotPassword.errors.emailInvalid'));
       return;
     }
 
@@ -62,22 +65,22 @@ export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
       if (error instanceof ApiError) {
         if (error.status === 429) {
           setDialog({
-            title: 'Troppe richieste',
-            message: 'Hai effettuato troppe richieste di recupero in poco tempo. Attendi qualche minuto prima di riprovare.',
+            title: t('auth.forgotPassword.errors.tooManyRequestsTitle'),
+            message: t('auth.forgotPassword.errors.tooManyRequestsMessage'),
           });
           return;
         }
         if (error.code === 'NETWORK_ERROR' || error.status === 0) {
           setDialog({
-            title: 'Errore di connessione',
-            message: 'Impossibile contattare il server. Controlla la tua connessione e riprova.',
+            title: t('auth.forgotPassword.errors.networkErrorTitle'),
+            message: t('errors.networkError'),
           });
           return;
         }
       }
       setDialog({
-        title: 'Invio non riuscito',
-        message: error instanceof Error ? error.message : 'Si è verificato un errore durante l’invio. Riprova tra poco.',
+        title: t('auth.forgotPassword.errors.failedTitle'),
+        message: getTranslatedErrorMessage(error, 'auth.forgotPassword.errors.failedFallback'),
       });
     } finally {
       setIsSubmitting(false);
@@ -86,22 +89,22 @@ export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
 
   return (
     <ScreenShell>
-      <ScreenContextHeader label="RECUPERO PASSWORD" onBack={() => navigation.goBack()} />
+      <ScreenContextHeader label={t('auth.forgotPassword.contextLabel')} onBack={() => navigation.goBack()} />
 
       {!isSubmitted ? (
         <>
           <View style={styles.headerBlock}>
-            <Text style={styles.eyebrow}>MYGARAGE</Text>
-            <Text style={styles.title}>Recupera password</Text>
+            <Text style={styles.eyebrow}>{t('auth.forgotPassword.eyebrow')}</Text>
+            <Text style={styles.title}>{t('auth.forgotPassword.title')}</Text>
             <Text style={styles.subtitle}>
-              Inserisci l’indirizzo email associato al tuo account. Ti invieremo un link con le istruzioni per impostarne una nuova.
+              {t('auth.forgotPassword.subtitle')}
             </Text>
           </View>
 
           <View style={styles.formCard}>
             <View style={styles.inputWrapper}>
               <TextInput
-                label="Email"
+                label={t('auth.forgotPassword.emailLabel')}
                 mode="outlined"
                 value={email}
                 onChangeText={(text) => {
@@ -121,9 +124,9 @@ export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
             </View>
 
             <ActionButton
-              title="Invia link di recupero"
+              title={t('auth.forgotPassword.submit')}
               loading={isSubmitting}
-              loadingTitle="Invio in corso..."
+              loadingTitle={t('auth.forgotPassword.submitting')}
               onPress={handleSend}
               fullWidth
               style={styles.button}
@@ -131,9 +134,9 @@ export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
           </View>
 
           <Text style={styles.footerText}>
-            Ricordi la password?{' '}
+            {t('auth.forgotPassword.rememberPassword')}{' '}
             <Text style={styles.link} onPress={() => navigation.navigate('Login')}>
-              Torna al login
+              {t('auth.forgotPassword.backToLogin')}
             </Text>
           </Text>
         </>
@@ -142,23 +145,23 @@ export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
           <View style={styles.iconWrap}>
             <MailCheck size={32} color={colors.primary} strokeWidth={2.2} />
           </View>
-          <Text style={styles.successTitle}>Controlla la tua casella email</Text>
+          <Text style={styles.successTitle}>{t('auth.forgotPassword.successTitle')}</Text>
           <Text style={styles.successMessage}>
-            Se l’indirizzo inserito è associato a un account, riceverai a breve un’email con le istruzioni per reimpostare la password.
+            {t('auth.forgotPassword.successMessage')}
           </Text>
           <Text style={styles.hintMessage}>
-            Ricordati di controllare anche la cartella spam o posta indesiderata se non vedi il messaggio entro pochi minuti.
+            {t('auth.forgotPassword.successHint')}
           </Text>
 
           <ActionButton
-            title="Torna al login"
+            title={t('auth.forgotPassword.backToLogin')}
             onPress={() => navigation.navigate('Login')}
             fullWidth
             style={styles.successAction}
           />
 
           <ActionButton
-            title="Invia di nuovo"
+            title={t('auth.forgotPassword.resend')}
             variant="secondary"
             onPress={() => {
               setIsSubmitted(false);

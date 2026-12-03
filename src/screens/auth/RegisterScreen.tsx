@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackHandler, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { Eye, EyeOff, Lock, Mail, User } from 'lucide-react-native';
 import { TextInput } from 'react-native-paper';
 import { ScreenShell } from '../../components/common/ScreenShell';
@@ -16,10 +17,12 @@ import { GoogleSignInButton } from '../../components/auth/GoogleSignInButton';
 import { LegalConsentsField } from '../../components/auth/LegalConsentsField';
 import { buildAcceptedLegalConsents } from '../../constants/legal';
 import { signInWithGoogle } from '../../services/googleAuth';
+import { getTranslatedErrorMessage } from '../../i18n';
 
 type Props = NativeStackScreenProps<any>;
 
 export const RegisterScreen: React.FC<Props> = ({ navigation, route }) => {
+  const { t } = useTranslation();
   const { register, loginWithGoogle, isAuthenticated, sessionOrigin } = useApp();
   const colors = useAppColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -137,10 +140,8 @@ export const RegisterScreen: React.FC<Props> = ({ navigation, route }) => {
   };
 
   const validateLegalConsents = (): boolean => {
-    const termsErr = acceptedTerms ? undefined : 'Accetta i Termini di servizio per continuare.';
-    const privacyErr = acceptedPrivacy
-      ? undefined
-      : "Conferma la presa visione dell'Informativa Privacy per continuare.";
+    const termsErr = acceptedTerms ? undefined : t('auth.legalConsents.termsRequired');
+    const privacyErr = acceptedPrivacy ? undefined : t('auth.legalConsents.privacyRequired');
     setErrors((prev) => ({
       ...prev,
       acceptedTerms: termsErr,
@@ -153,17 +154,21 @@ export const RegisterScreen: React.FC<Props> = ({ navigation, route }) => {
     if (isAnyBusy) return;
     const tokenAtStart = pendingGoogleIdTokenRef.current;
     const nextErrors: typeof errors = {};
-    if (!name.trim()) nextErrors.name = 'Inserisci il tuo nome.';
-    if (!email.trim()) nextErrors.email = 'Inserisci una email valida.';
-    if (!password.trim()) nextErrors.password = 'Inserisci una password.';
+    if (!name.trim()) nextErrors.name = t('auth.register.errors.nameRequired');
+    if (!email.trim()) nextErrors.email = t('auth.register.errors.emailRequired');
+    if (!password.trim()) nextErrors.password = t('auth.login.errors.passwordRequired');
     const minimumPasswordLength = apiClient.isConfigured ? 8 : 6;
     if (password && password.length < minimumPasswordLength) {
-      nextErrors.password = `La password deve avere almeno ${minimumPasswordLength} caratteri.`;
+      nextErrors.password = t('auth.register.errors.passwordMinLength', {
+        count: minimumPasswordLength,
+      });
     }
-    if (confirmPassword !== password) nextErrors.confirmPassword = 'Le password non coincidono.';
-    if (!acceptedTerms) nextErrors.acceptedTerms = 'Accetta i Termini di servizio per continuare.';
+    if (confirmPassword !== password) {
+      nextErrors.confirmPassword = t('auth.register.errors.passwordMismatch');
+    }
+    if (!acceptedTerms) nextErrors.acceptedTerms = t('auth.legalConsents.termsRequired');
     if (!acceptedPrivacy) {
-      nextErrors.acceptedPrivacy = "Conferma la presa visione dell'Informativa Privacy per continuare.";
+      nextErrors.acceptedPrivacy = t('auth.legalConsents.privacyRequired');
     }
 
     setErrors(nextErrors);
@@ -173,12 +178,18 @@ export const RegisterScreen: React.FC<Props> = ({ navigation, route }) => {
     try {
       const ok = await register(name, email, password, confirmPassword, buildAcceptedLegalConsents());
       if (!ok) {
-        setDialog({ title: 'Registrazione non completata', message: 'Controlla i campi e prova di nuovo.' });
+        setDialog({
+          title: t('auth.register.errors.failedTitle'),
+          message: t('auth.register.errors.failedMessage'),
+        });
         return;
       }
       clearPendingGoogleToken(tokenAtStart);
     } catch (error) {
-      setDialog({ title: 'Registrazione non completata', message: error instanceof Error ? error.message : 'Riprova tra poco.' });
+      setDialog({
+        title: t('auth.register.errors.failedTitle'),
+        message: getTranslatedErrorMessage(error),
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -211,7 +222,10 @@ export const RegisterScreen: React.FC<Props> = ({ navigation, route }) => {
 
       const ok = await loginWithGoogle(idToken, buildAcceptedLegalConsents());
       if (!ok) {
-        setDialog({ title: 'Registrazione non completata', message: 'Impossibile completare la registrazione con Google. Riprova.' });
+        setDialog({
+          title: t('auth.register.errors.failedTitle'),
+          message: t('auth.register.errors.googleIncomplete'),
+        });
         return;
       }
       clearPendingGoogleToken(idToken);
@@ -224,23 +238,23 @@ export const RegisterScreen: React.FC<Props> = ({ navigation, route }) => {
         if (error.status === 409) {
           clearPendingGoogleToken(idToken);
           setDialog({
-            title: 'Account già registrato',
-            message: 'Esiste già un account registrato con questa email. Accedi utilizzando email e password oppure riprova con un altro account Google.',
+            title: t('auth.login.errors.googleConflictTitle'),
+            message: t('auth.login.errors.googleConflictMessage'),
           });
           return;
         }
         if (error.status === 401) {
           clearPendingGoogleToken(idToken);
           setDialog({
-            title: 'Accesso non riuscito',
-            message: 'Token Google non valido, scaduto o audience non riconosciuta.',
+            title: t('auth.login.errors.failedTitle'),
+            message: t('auth.login.errors.googleTokenInvalid'),
           });
           return;
         }
       }
       setDialog({
-        title: 'Registrazione con Google non riuscita',
-        message: error instanceof Error ? error.message : 'Si è verificato un errore durante la registrazione con Google.',
+        title: t('auth.register.errors.googleFailedTitle'),
+        message: getTranslatedErrorMessage(error, 'auth.register.errors.googleGeneric'),
       });
     } finally {
       setIsGoogleSubmitting(false);
@@ -249,17 +263,17 @@ export const RegisterScreen: React.FC<Props> = ({ navigation, route }) => {
 
   return (
     <ScreenShell>
-      <ScreenContextHeader label="REGISTRAZIONE" onBack={handleBack} />
+      <ScreenContextHeader label={t('auth.register.contextLabel')} onBack={handleBack} />
 
       <View style={styles.headerBlock}>
-        <Text style={styles.title}>Crea account</Text>
-        <Text style={styles.subtitle}>Apri il tuo garage personale in pochi secondi.</Text>
+        <Text style={styles.title}>{t('auth.register.title')}</Text>
+        <Text style={styles.subtitle}>{t('auth.register.subtitle')}</Text>
       </View>
 
       <View style={styles.formCard}>
         {pendingGoogleIdToken ? (
           <Text style={styles.pendingGoogleHint}>
-            Account Google autenticato. Accetta i consensi qui sotto e premi Continua con Google per completare la registrazione.
+            {t('auth.register.pendingGoogleHint')}
           </Text>
         ) : null}
 
@@ -271,13 +285,13 @@ export const RegisterScreen: React.FC<Props> = ({ navigation, route }) => {
 
         <View style={styles.dividerRow}>
           <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>oppure</Text>
+          <Text style={styles.dividerText}>{t('common.or')}</Text>
           <View style={styles.dividerLine} />
         </View>
 
         <View style={styles.inputWrapper}>
           <TextInput
-            label="Nome"
+            label={t('auth.register.nameLabel')}
             mode="outlined"
             value={name}
             onChangeText={(val) => {
@@ -295,7 +309,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation, route }) => {
 
         <View style={styles.inputWrapper}>
           <TextInput
-            label="Email"
+            label={t('auth.register.emailLabel')}
             mode="outlined"
             value={email}
             onChangeText={(val) => {
@@ -316,7 +330,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation, route }) => {
 
         <View style={styles.inputWrapper}>
           <TextInput
-            label="Password"
+            label={t('auth.register.passwordLabel')}
             mode="outlined"
             value={password}
             onChangeText={(val) => {
@@ -331,7 +345,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation, route }) => {
             left={<TextInput.Icon icon={() => <Lock size={18} color={colors.primary} strokeWidth={2} />} />}
             right={(
               <TextInput.Icon
-                accessibilityLabel={showPassword ? 'Nascondi password' : 'Mostra password'}
+                accessibilityLabel={showPassword ? t('common.hidePassword') : t('common.showPassword')}
                 onPress={() => setShowPassword((visible) => !visible)}
                 icon={({ color, size }) => (
                   showPassword ? <EyeOff size={size} color={color} /> : <Eye size={size} color={color} />
@@ -344,7 +358,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation, route }) => {
 
         <View style={styles.inputWrapper}>
           <TextInput
-            label="Conferma password"
+            label={t('auth.register.confirmPasswordLabel')}
             mode="outlined"
             value={confirmPassword}
             onChangeText={(val) => {
@@ -359,7 +373,9 @@ export const RegisterScreen: React.FC<Props> = ({ navigation, route }) => {
             left={<TextInput.Icon icon={() => <Lock size={18} color={colors.primary} strokeWidth={2} />} />}
             right={(
               <TextInput.Icon
-                accessibilityLabel={showConfirmPassword ? 'Nascondi conferma password' : 'Mostra conferma password'}
+                accessibilityLabel={
+                  showConfirmPassword ? t('common.hideConfirmPassword') : t('common.showConfirmPassword')
+                }
                 onPress={() => setShowConfirmPassword((visible) => !visible)}
                 icon={({ color, size }) => (
                   showConfirmPassword ? <EyeOff size={size} color={color} /> : <Eye size={size} color={color} />
@@ -387,9 +403,9 @@ export const RegisterScreen: React.FC<Props> = ({ navigation, route }) => {
         />
 
         <ActionButton
-          title="Registrati"
+          title={t('auth.register.submit')}
           loading={isRegisterBusy}
-          loadingTitle="Creazione account..."
+          loadingTitle={t('auth.register.submitting')}
           disabled={isAnyBusy}
           onPress={handleRegister}
           fullWidth
@@ -398,9 +414,9 @@ export const RegisterScreen: React.FC<Props> = ({ navigation, route }) => {
       </View>
 
       <Text style={styles.footerText}>
-        Hai già un account?{' '}
+        {t('auth.register.hasAccount')}{' '}
         <Text style={styles.link} onPress={() => navigation.navigate('Login')}>
-          Accedi
+          {t('auth.register.loginLink')}
         </Text>
       </Text>
 

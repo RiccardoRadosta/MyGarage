@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { Eye, FileText, Image as ImageIcon, Trash2, X } from 'lucide-react-native';
 import * as Sharing from 'expo-sharing';
 import * as IntentLauncher from 'expo-intent-launcher';
@@ -19,10 +20,11 @@ import {
   MAX_ATTACHMENT_BYTES,
   PendingAttachment,
 } from '../../services/api/attachments';
-import { pickImageAttachment, pickPdfAttachment } from '../../utils/attachmentUtils';
+import { AttachmentValidationError, pickImageAttachment, pickPdfAttachment } from '../../utils/attachmentUtils';
 import { AppColors, appRadius, appSpacing } from '../../theme/theme';
 import { useAppColors } from '../../theme/ThemeContext';
 import { useApp } from '../../store/AppContext';
+import i18n, { getFormattingLocale, getTranslatedErrorMessage } from '../../i18n';
 
 export type AttachmentSectionProps = {
   maintenanceId?: string;
@@ -36,15 +38,18 @@ type Operation = 'camera' | 'gallery' | 'pdf' | 'upload' | 'load' | 'delete' | n
 
 const errorMessage = (error: unknown) => {
   if (error instanceof ApiError) {
-    if (error.code === 'API_NOT_CONFIGURED') return 'Collega il backend per gestire gli allegati.';
-    if (error.code === 'NETWORK_ERROR') return 'Connessione non disponibile. Controlla la rete e riprova.';
-    if (error.status === 401) return 'La sessione è scaduta. Accedi di nuovo e riprova.';
-    if (error.status === 404) return 'Allegato o intervento non trovato.';
-    if (error.status === 413) return 'Il file supera il limite consentito di 5 MB.';
-    if (error.status >= 500) return 'Il server non è riuscito a completare l’operazione. Riprova più tardi.';
+    if (error.code === 'API_NOT_CONFIGURED') return i18n.t('attachments.errors.apiNotConfigured');
+    if (error.code === 'NETWORK_ERROR') return i18n.t('attachments.errors.networkError');
+    if (error.status === 401) return i18n.t('attachments.errors.unauthorized');
+    if (error.status === 404) return i18n.t('attachments.errors.notFound');
+    if (error.status === 413) return i18n.t('attachments.errors.payloadTooLarge');
+    if (error.status >= 500) return i18n.t('attachments.errors.serverError');
+    return getTranslatedErrorMessage(error, 'attachments.errors.genericOperation');
+  }
+  if (error instanceof AttachmentValidationError) {
     return error.message;
   }
-  return error instanceof Error ? error.message : 'Operazione non riuscita. Riprova.';
+  return getTranslatedErrorMessage(error, 'attachments.errors.genericOperation');
 };
 
 const safeFileName = (name: string) => name.replace(/[\\/:*?"<>|]/g, '_').slice(0, 120) || 'allegato';
@@ -57,6 +62,7 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
   onPendingUploadChange,
   onAttachmentDeleted,
 }) => {
+  const { t } = useTranslation();
   const { logout, setMaintenanceAttachmentState } = useApp();
   const colors = useAppColors();
   const styles = createStyles(colors);
@@ -109,10 +115,10 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
     }
 
     if (downloaded.bytes.byteLength > MAX_ATTACHMENT_BYTES) {
-      throw new Error('Il file ricevuto supera il limite previsto di 5 MB.');
+      throw new Error(i18n.t('attachments.errors.receivedTooLarge'));
     }
     if (downloaded.bytes.byteLength <= 0) {
-      throw new Error('Il file ricevuto è vuoto (0 byte). Riprova.');
+      throw new Error(i18n.t('attachments.errors.receivedEmpty'));
     }
 
     // Validazione basata sul contenuto binario (magic numbers)
@@ -120,10 +126,10 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
     const isPdf = current.contentType === 'application/pdf';
 
     if (isJpeg && !isJpegSignature(downloaded.bytes)) {
-      throw new Error('Il contenuto ricevuto non è un’immagine JPEG valida.');
+      throw new Error(i18n.t('attachments.errors.invalidJpeg'));
     }
     if (isPdf && !isPdfSignature(downloaded.bytes)) {
-      throw new Error('Il contenuto ricevuto non è un PDF valido (firma %PDF- assente).');
+      throw new Error(i18n.t('attachments.errors.invalidPdf'));
     }
 
     if (Platform.OS === 'web') {
@@ -207,7 +213,7 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
         setMaintenanceAttachmentState(maintenanceId, false);
         return;
       }
-      reportError('Allegato non disponibile', error);
+      reportError(t('attachments.errors.unavailableTitle'), error);
     } finally {
       setLoadingMetadata(false);
     }
@@ -228,7 +234,7 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
     prevFocusedRef.current = isFocused;
   }, [isFocused, readOnly, loadMetadata]);
 
-  const showSelectionError = (error: unknown) => setDialog({ title: 'File non utilizzabile', message: errorMessage(error) });
+  const showSelectionError = (error: unknown) => setDialog({ title: t('attachments.errors.unusableTitle'), message: errorMessage(error) });
 
   const setPhoto = async (fromCamera: boolean) => {
     if (operation) return;
@@ -274,7 +280,7 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
       setMaintenanceAttachmentState(maintenanceId, true);
       return true;
     } catch (error) {
-      reportError('Caricamento non riuscito', error);
+      reportError(t('attachments.errors.uploadFailedTitle'), error);
       return false;
     } finally {
       uploadLockRef.current = false;
@@ -299,7 +305,7 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
       setMaintenanceAttachmentState(maintenanceId, false);
       onAttachmentDeleted?.();
     } catch (error) {
-      reportError('Eliminazione non riuscita', error);
+      reportError(t('attachments.errors.deleteFailedTitle'), error);
     } finally {
       setOperation(null);
     }
@@ -320,7 +326,7 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
         if (__DEV__) {
           console.error('[Allegati visualizzazione] recupero URI salvato fallito per openSaved:', error);
         }
-        reportError('File non disponibile', error);
+        reportError(t('attachments.errors.openFailedTitle'), error);
         setOperation(null);
         return;
       }
@@ -381,13 +387,13 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
       if (sharingAvailable) {
         await Sharing.shareAsync(uri, {
           mimeType: 'application/pdf',
-          dialogTitle: targetFileName || 'Apri fattura PDF',
+          dialogTitle: targetFileName || t('attachments.sharePdfTitleFallback'),
           UTI: 'com.adobe.pdf',
         });
         return;
       }
 
-      throw new Error('Questo dispositivo non dispone di un’app per aprire o visualizzare file PDF.');
+      throw new Error(t('attachments.errors.noPdfViewer'));
     } catch (error) {
       if (__DEV__) {
         console.error('[Allegati visualizzazione] errore definitivo apertura PDF', {
@@ -395,7 +401,7 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
           errorMessage: error instanceof Error ? error.message : String(error),
         });
       }
-      reportError('PDF non apribile', error);
+      reportError(t('attachments.errors.pdfNotOpenableTitle'), error);
     }
   };
 
@@ -410,9 +416,9 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
 
   const confirmDelete = () => setDialog({
     tone: 'danger',
-    title: 'Eliminare l’allegato?',
-    message: 'Verrà eliminato solo il file. I dati dell’intervento resteranno invariati.',
-    confirmLabel: 'Elimina allegato',
+    title: t('attachments.deleteConfirmTitle'),
+    message: t('attachments.deleteConfirmMessage'),
+    confirmLabel: t('attachments.deleteButton'),
     onConfirm: () => { void deleteSaved(); },
   });
 
@@ -425,12 +431,12 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
   if (readOnly) {
     return (
       <View style={styles.card}>
-        <Text style={styles.heading}>Allegato</Text>
+        <Text style={styles.heading}>{t('attachments.heading')}</Text>
 
         {loadingMetadata && hasAttachmentInitial ? (
           <View style={styles.loadingBlock}>
             <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={styles.loadingText}>Caricamento allegato in corso...</Text>
+            <Text style={styles.loadingText}>{t('attachments.loading')}</Text>
           </View>
         ) : metadata ? (
           <View style={styles.savedBlock}>
@@ -446,11 +452,15 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
             <View style={styles.fileCopy}>
               <Text numberOfLines={2} style={styles.fileName}>{metadata.fileName}</Text>
               <Text style={styles.fileMeta}>{metadata.contentType === 'application/pdf' ? 'PDF' : 'JPEG'} · {formatFileSize(metadata.fileSize)}</Text>
-              <Text style={styles.fileMeta}>Caricato il {new Date(metadata.createdAt).toLocaleDateString('it-IT')}</Text>
+              <Text style={styles.fileMeta}>
+                {t('attachments.uploadedOn', {
+                  date: new Date(metadata.createdAt).toLocaleDateString(getFormattingLocale()),
+                })}
+              </Text>
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={isSavedImage ? 'Visualizza foto' : 'Apri PDF'}
+              accessibilityLabel={isSavedImage ? t('attachments.viewPhotoAccessibility') : t('attachments.openPdfAccessibility')}
               onPress={() => { void openSaved(); }}
               disabled={busy}
               style={styles.iconAction}
@@ -465,13 +475,13 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
         ) : (
           <View style={styles.emptyState}>
             <FileText size={18} color={colors.muted} />
-            <Text style={styles.emptyText}>Nessun allegato per questo intervento.</Text>
+            <Text style={styles.emptyText}>{t('attachments.emptyReadOnly')}</Text>
           </View>
         )}
 
         <Modal visible={imagePreviewVisible} transparent animationType="fade" onRequestClose={() => setImagePreviewVisible(false)}>
           <View style={styles.previewBackdrop}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Chiudi anteprima" onPress={() => setImagePreviewVisible(false)} style={styles.closePreview}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('attachments.closePreviewAccessibility')} onPress={() => setImagePreviewVisible(false)} style={styles.closePreview}>
               <X size={24} color={colors.white} />
             </Pressable>
             {savedUri ? <Image source={{ uri: savedUri }} style={styles.fullImage} resizeMode="contain" /> : null}
@@ -495,15 +505,15 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
   // 2. Modalità di modifica/creazione (Massimo 1 allegato per intervento)
   return (
     <View style={styles.card}>
-      <Text style={styles.heading}>Allegato</Text>
+      <Text style={styles.heading}>{t('attachments.heading')}</Text>
       <Text style={styles.description}>
-        È possibile allegare un solo file per intervento (PDF o JPEG, max 5 MB).
+        {t('attachments.description')}
       </Text>
 
       {loadingMetadata && hasAttachmentInitial ? (
         <View style={styles.loadingBlock}>
           <ActivityIndicator size="small" color={colors.primary} />
-          <Text style={styles.loadingText}>Caricamento allegato in corso...</Text>
+          <Text style={styles.loadingText}>{t('attachments.loading')}</Text>
         </View>
       ) : null}
 
@@ -523,11 +533,15 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
             <View style={styles.fileCopy}>
               <Text numberOfLines={2} style={styles.fileName}>{metadata.fileName}</Text>
               <Text style={styles.fileMeta}>{metadata.contentType === 'application/pdf' ? 'PDF' : 'JPEG'} · {formatFileSize(metadata.fileSize)}</Text>
-              <Text style={styles.fileMeta}>Caricato il {new Date(metadata.createdAt).toLocaleDateString('it-IT')}</Text>
+              <Text style={styles.fileMeta}>
+                {t('attachments.uploadedOn', {
+                  date: new Date(metadata.createdAt).toLocaleDateString(getFormattingLocale()),
+                })}
+              </Text>
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={isSavedImage ? 'Visualizza foto' : 'Apri PDF'}
+              accessibilityLabel={isSavedImage ? t('attachments.viewPhotoAccessibility') : t('attachments.openPdfAccessibility')}
               onPress={() => { void openSaved(); }}
               disabled={busy}
               style={styles.iconAction}
@@ -540,7 +554,7 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
             </Pressable>
           </View>
           <ActionButton
-            title="Elimina allegato"
+            title={t('attachments.deleteButton')}
             variant="danger"
             onPress={confirmDelete}
             loading={operation === 'delete'}
@@ -560,13 +574,13 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
               <View style={styles.fileIcon}><FileText size={22} color={colors.primary} /></View>
             )}
             <View style={styles.fileCopy}>
-              <Text style={styles.stateLabel}>Nuovo file selezionato</Text>
+              <Text style={styles.stateLabel}>{t('attachments.newFileSelected')}</Text>
               <Text numberOfLines={2} style={styles.fileName}>{selected.name}</Text>
               <Text style={styles.fileMeta}>{formatFileSize(selected.size)} · {selected.type === 'application/pdf' ? 'PDF' : 'JPEG'}</Text>
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Rimuovi selezione"
+              accessibilityLabel={t('attachments.removeSelectionAccessibility')}
               onPress={removeSelection}
               disabled={busy}
               style={styles.iconAction}
@@ -576,15 +590,15 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
           </View>
           {!onPendingUploadChange ? (
             <ActionButton
-              title="Carica allegato"
+              title={t('attachments.uploadButton')}
               loading={operation === 'upload'}
-              loadingTitle="Caricamento..."
+              loadingTitle={t('attachments.uploading')}
               disabled={!backendReady || !maintenanceId || busy}
               onPress={() => { void upload(); }}
               style={styles.uploadButton}
             />
           ) : (
-            <Text style={styles.hint}>L’allegato verrà caricato al salvataggio della manutenzione.</Text>
+            <Text style={styles.hint}>{t('attachments.uploadOnSaveHint')}</Text>
           )}
         </>
       ) : null}
@@ -594,16 +608,16 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
         <>
           <View style={styles.emptyState}>
             <FileText size={18} color={colors.muted} />
-            <Text style={styles.emptyText}>Nessun allegato aggiunto.</Text>
+            <Text style={styles.emptyText}>{t('attachments.emptyEditable')}</Text>
           </View>
 
           {!backendReady ? (
-            <Text style={styles.hint}>Il caricamento sarà disponibile quando il backend sarà configurato.</Text>
+            <Text style={styles.hint}>{t('attachments.backendNotConfiguredHint')}</Text>
           ) : null}
 
           <View style={styles.actions}>
             <ActionButton
-              title="Scatta una foto"
+              title={t('attachments.takePhoto')}
               variant="secondary"
               onPress={() => { void setPhoto(true); }}
               loading={operation === 'camera'}
@@ -611,7 +625,7 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
               style={styles.actionButton}
             />
             <ActionButton
-              title="Scegli dalla galleria"
+              title={t('attachments.chooseFromGallery')}
               variant="secondary"
               onPress={() => { void setPhoto(false); }}
               loading={operation === 'gallery'}
@@ -619,7 +633,7 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
               style={styles.actionButton}
             />
             <ActionButton
-              title="Seleziona un PDF"
+              title={t('attachments.selectPdf')}
               variant="secondary"
               onPress={() => { void choosePdf(); }}
               loading={operation === 'pdf'}
@@ -632,7 +646,7 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
 
       <Modal visible={imagePreviewVisible} transparent animationType="fade" onRequestClose={() => setImagePreviewVisible(false)}>
         <View style={styles.previewBackdrop}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Chiudi anteprima" onPress={() => setImagePreviewVisible(false)} style={styles.closePreview}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('attachments.closePreviewAccessibility')} onPress={() => setImagePreviewVisible(false)} style={styles.closePreview}>
             <X size={24} color={colors.white} />
           </Pressable>
           {savedUri ? <Image source={{ uri: savedUri }} style={styles.fullImage} resizeMode="contain" /> : null}

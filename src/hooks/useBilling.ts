@@ -12,6 +12,7 @@ import { ApiError } from '../services/api/ApiClient';
 import { billingApi } from '../services/api/api';
 import { GOOGLE_PLAY_PRODUCT_ID_PREMIUM_MONTHLY } from '../types';
 import { BillingSessionManager } from '../services/billing/billingSessionManager';
+import i18n, { getTranslatedErrorMessage } from '../i18n';
 import {
   AvailablePurchasesResult,
   SubscriptionDetails,
@@ -305,7 +306,7 @@ function useBillingInternal() {
             setHasPendingRetry(false);
             setBillingError({
               code: 'ALREADY_USED',
-              message: 'Questo acquisto risulta già associato a un altro account MyGarage.',
+              message: i18n.t('billingErrors.alreadyUsed'),
               isRetryable: false,
             });
             return false;
@@ -319,7 +320,7 @@ function useBillingInternal() {
             setHasPendingRetry(false);
             setBillingError({
               code: 'INVALID_PURCHASE',
-              message: 'Acquisto non valido o non riconosciuto.',
+              message: i18n.t('billingErrors.invalidPurchase'),
               isRetryable: false,
             });
             return false;
@@ -338,8 +339,7 @@ function useBillingInternal() {
         setHasPendingRetry(true);
         setBillingError({
           code: 'VERIFICATION_PENDING',
-          message:
-            'Acquisto completato su Google Play! Verifica in corso... Se il piano non si aggiorna, premi Riprova verifica.',
+          message: i18n.t('billingErrors.verificationPending'),
           isRetryable: true,
         });
         return false;
@@ -417,7 +417,7 @@ function useBillingInternal() {
       console.warn('[useBilling] Errore da Google Play Billing:', error);
       setBillingError({
         code: error.code || 'PURCHASE_FAILED',
-        message: error.message || 'Si è verificato un errore durante la procedura di acquisto.',
+        message: getTranslatedErrorMessage(error, 'billingErrors.purchaseFailed'),
         isRetryable: false,
       });
     });
@@ -441,7 +441,7 @@ function useBillingInternal() {
     if (!user) {
       setBillingError({
         code: 'NOT_AUTHENTICATED',
-        message: 'Devi accedere prima di acquistare un abbonamento.',
+        message: i18n.t('billingErrors.loginRequiredForPurchase'),
         isRetryable: false,
       });
       return false;
@@ -451,7 +451,7 @@ function useBillingInternal() {
     if (!sessionKey) {
       setBillingError({
         code: 'NO_ACTIVE_SESSION',
-        message: 'Nessuna sessione utente attiva.',
+        message: i18n.t('billingErrors.noActiveSession'),
         isRetryable: false,
       });
       return false;
@@ -461,8 +461,7 @@ function useBillingInternal() {
     if (!obfuscatedAccountId) {
       setBillingError({
         code: 'BILLING_ACCOUNT_NOT_INITIALIZED',
-        message:
-          'Impossibile procedere: profilo di fatturazione non inizializzato. Riprova tra qualche istante.',
+        message: i18n.t('billingErrors.billingAccountNotInitialized'),
         isRetryable: false,
       });
       return false;
@@ -471,7 +470,7 @@ function useBillingInternal() {
     if (!productDetails || !productDetails.isPriceAvailable) {
       setBillingError({
         code: 'PRICE_NOT_AVAILABLE',
-        message: 'Il prezzo dell\'abbonamento non è al momento disponibile da Google Play.',
+        message: i18n.t('billingErrors.priceNotAvailable'),
         isRetryable: false,
       });
       return false;
@@ -495,7 +494,7 @@ function useBillingInternal() {
       console.warn('[useBilling] requestSubscriptionPurchase fallita:', err);
       setBillingError({
         code: 'REQUEST_FAILED',
-        message: err?.message || 'Impossibile avviare la procedura di acquisto.',
+        message: getTranslatedErrorMessage(err, 'billingErrors.requestFailed'),
         isRetryable: false,
       });
       return false;
@@ -527,7 +526,7 @@ function useBillingInternal() {
       setHasPendingRetry(false);
       setBillingError({
         code: 'SESSION_EXPIRED',
-        message: 'Sessione scaduta. Impossibile riprovare la verifica.',
+        message: i18n.t('billingErrors.sessionExpiredRetry'),
         isRetryable: false,
       });
       return false;
@@ -548,7 +547,7 @@ function useBillingInternal() {
     if (!user) {
       setBillingError({
         code: 'NOT_AUTHENTICATED',
-        message: 'Devi accedere prima di ripristinare gli acquisti.',
+        message: i18n.t('billingErrors.loginRequiredForRestore'),
         isRetryable: false,
       });
       return false;
@@ -558,7 +557,7 @@ function useBillingInternal() {
     if (plan?.isPermanent || plan?.origin === 'GRANT') {
       setBillingError({
         code: 'ALREADY_PERMANENT',
-        message: 'Il tuo account dispone già di un piano illimitato permanente. Nessun ripristino necessario.',
+        message: i18n.t('billingErrors.alreadyPermanent'),
         isRetryable: false,
       });
       return true;
@@ -568,7 +567,7 @@ function useBillingInternal() {
     if (!sessionKey) {
       setBillingError({
         code: 'NO_ACTIVE_SESSION',
-        message: 'Nessuna sessione utente attiva.',
+        message: i18n.t('billingErrors.noActiveSession'),
         isRetryable: false,
       });
       return false;
@@ -583,7 +582,7 @@ function useBillingInternal() {
       if (result.status === 'UNAVAILABLE' || result.status === 'ERROR') {
         setBillingError({
           code: 'BILLING_UNAVAILABLE',
-          message: 'Google Play Store non è al momento raggiungibile o disponibile. Riprova più tardi.',
+          message: i18n.t('billingErrors.storeUnavailable'),
           isRetryable: true,
         });
         return false;
@@ -592,7 +591,7 @@ function useBillingInternal() {
       if (result.status === 'EMPTY') {
         setBillingError({
           code: 'NO_PURCHASE_FOUND',
-          message: 'Nessun abbonamento attivo trovato su questo account Google Play.',
+          message: i18n.t('billingErrors.noActiveSubscription'),
           isRetryable: false,
         });
         return false;
@@ -614,7 +613,7 @@ function useBillingInternal() {
       if (!matching || !matching.purchaseToken) {
         setBillingError({
           code: 'NO_PURCHASE_FOUND',
-          message: 'Nessun abbonamento attivo trovato su questo account Google Play.',
+          message: i18n.t('billingErrors.noActiveSubscription'),
           isRetryable: false,
         });
         return false;
@@ -625,7 +624,7 @@ function useBillingInternal() {
       console.warn('[useBilling] restorePurchases fallita:', err);
       setBillingError({
         code: 'RESTORE_FAILED',
-        message: err?.message || 'Impossibile ripristinare gli acquisti da Google Play.',
+        message: getTranslatedErrorMessage(err, 'billingErrors.restoreFailed'),
         isRetryable: false,
       });
       return false;

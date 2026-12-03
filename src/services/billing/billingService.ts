@@ -16,6 +16,7 @@ import {
 } from 'expo-iap';
 import { GOOGLE_PLAY_PRODUCT_ID_PREMIUM_MONTHLY } from '../../types';
 import { selectStandardSubscriptionOffer } from './billingOfferSelector';
+import i18n from '../../i18n';
 
 export const PLAY_STORE_PACKAGE_NAME = 'it.sailstudio.mygarage';
 export const PLAY_STORE_SUBSCRIPTIONS_WEB_URL = `https://play.google.com/store/account/subscriptions?sku=${GOOGLE_PLAY_PRODUCT_ID_PREMIUM_MONTHLY}&package=${PLAY_STORE_PACKAGE_NAME}`;
@@ -189,12 +190,12 @@ export async function requestSubscriptionPurchase(
 ): Promise<void> {
   const accountId = options.obfuscatedAccountId?.trim();
   if (!accountId) {
-    throw new Error('Billing account ID assente o non valido. Impossibile avviare l\'acquisto.');
+    throw new Error(i18n.t('billingErrors.missingBillingAccountId'));
   }
 
   const connected = await initBillingConnection();
   if (!connected) {
-    throw new Error('Google Play Billing non disponibile sul dispositivo.');
+    throw new Error(i18n.t('billingErrors.billingUnavailableDevice'));
   }
 
   const googleProps: {

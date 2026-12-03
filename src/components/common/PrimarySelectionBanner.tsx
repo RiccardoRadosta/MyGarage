@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { AlertTriangle, ArrowRight } from 'lucide-react-native';
 import { ActionButton } from './ActionButton';
 import { AppColors, appRadius, appShadows, appSpacing, appTypography } from '../../theme/theme';
@@ -10,6 +11,7 @@ type PrimarySelectionBannerProps = {
 };
 
 export const PrimarySelectionBanner: React.FC<PrimarySelectionBannerProps> = ({ onSelectPress }) => {
+  const { t } = useTranslation();
   const colors = useAppColors();
   const styles = createStyles(colors);
 
@@ -20,15 +22,15 @@ export const PrimarySelectionBanner: React.FC<PrimarySelectionBannerProps> = ({ 
           <AlertTriangle size={18} color="#F59E0B" strokeWidth={2.2} />
         </View>
         <View style={styles.textWrap}>
-          <Text style={styles.title}>Scelta veicolo principale richiesta</Text>
+          <Text style={styles.title}>{t('primarySelectionBanner.title')}</Text>
           <Text style={styles.message}>
-            Per sbloccare le modifiche e continuare a gestire il tuo garage, seleziona quale veicolo mantenere attivo.
+            {t('primarySelectionBanner.message')}
           </Text>
         </View>
       </View>
       <View style={styles.actionRow}>
         <ActionButton
-          title="Seleziona veicolo principale"
+          title={t('primarySelectionBanner.cta')}
           size="compact"
           icon={<ArrowRight size={14} color={colors.white} strokeWidth={2.4} />}
           onPress={onSelectPress}

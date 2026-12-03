@@ -6,6 +6,7 @@ import { authApi, costsApi, maintenancesApi, usersApi, vehiclesApi } from '../se
 import { fromApiMaintenance, fromApiUser, fromApiUserPlan, fromApiVehicle, toApiMaintenancePayload } from '../services/api/mappers';
 import { signOutGoogle } from '../services/googleAuth';
 import { LegalConsentsPayload } from '../constants/legal';
+import i18n from '../i18n';
 
 const INITIAL_USER: User = {
   id: 'u-1',
@@ -357,7 +358,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     async (payload: DeleteAccountRequest): Promise<DeleteAccountResponse> => {
       if (!apiClient.isConfigured) {
         throw new ApiError(
-          'Eliminazione account non disponibile in modalità locale: configura la connessione al server e riprova.',
+          i18n.t('accountErrors.deleteLocalModeUnavailable'),
           0,
           'API_NOT_CONFIGURED',
         );
@@ -365,7 +366,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const response = await usersApi.deleteAccount(payload);
       if (response.status !== 'ACCOUNT_DELETED') {
-        throw new Error('Risposta inattesa dal server durante l’eliminazione dell’account.');
+        throw new Error(i18n.t('accountErrors.deleteUnexpectedResponse'));
       }
 
       try {
@@ -375,8 +376,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } finally {
         await resetLocalSessionState();
         setAccountDeletedMessage(
-          response.message ||
-            'Il tuo account MyGarage e tutti i dati associati sono stati eliminati definitivamente.',
+          i18n.language === 'it' && response.message?.trim()
+            ? response.message
+            : i18n.t('accountErrors.deleteSuccessFallback'),
         );
       }
       return response;
@@ -385,7 +387,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const updateProfile = async (name: string, email: string) => {
-    if (!user) throw new Error('Devi accedere prima di modificare il profilo.');
+    if (!user) throw new Error(i18n.t('accountErrors.loginRequiredForProfileEdit'));
 
     if (apiClient.isConfigured) {
       const updatedUser = fromApiUser(await usersApi.updateMe({ name: name.trim(), email: email.trim() }));

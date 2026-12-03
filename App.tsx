@@ -19,6 +19,7 @@ import { registerPremiumModalOpener } from './src/utils/navigationUtils';
 import { AppNavigator } from './src/navigation/AppNavigator';
 import { getAppColors } from './src/theme/theme';
 import { ThemeProvider, useThemePreference } from './src/theme/ThemeContext';
+import { LanguageProvider, useLanguagePreference } from './src/i18n/LanguageContext';
 import { LoadingScreen } from './src/components/common/LoadingScreen';
 import { getAdsState, prefetchAdsAtStartup } from './src/services/adsService';
 
@@ -72,6 +73,16 @@ const ThemedApp = () => {
   );
 };
 
+const AppBootstrap: React.FC<{ fontsLoaded: boolean }> = ({ fontsLoaded }) => {
+  const { isLanguageReady } = useLanguagePreference();
+
+  if (!fontsLoaded || !isLanguageReady) {
+    return <LoadingScreen isFontLoading />;
+  }
+
+  return <ThemedApp />;
+};
+
 export default function App() {
   const [fontsLoaded] = useFonts({
     Manrope_400Regular,
@@ -107,7 +118,9 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        {!fontsLoaded ? <LoadingScreen isFontLoading /> : <ThemedApp />}
+        <LanguageProvider>
+          <AppBootstrap fontsLoaded={fontsLoaded} />
+        </LanguageProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

@@ -1,6 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { PendingAttachment, formatFileSize, preparePdf, preparePhoto, MAX_ATTACHMENT_BYTES } from '../services/api/attachments';
+import i18n, { getTranslatedErrorMessage } from '../i18n';
 
 export const MAX_ATTACHMENT_SIZE_BYTES = MAX_ATTACHMENT_BYTES;
 export type PickedAttachment = PendingAttachment;
@@ -19,9 +20,11 @@ export const pickImageAttachment = async (source: 'camera' | 'library'): Promise
     ? await ImagePicker.requestCameraPermissionsAsync()
     : await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
-    throw new AttachmentValidationError(source === 'camera'
-      ? 'Permesso fotocamera non concesso. Puoi scegliere una foto dalla galleria o un PDF.'
-      : 'Permesso galleria non concesso. Puoi scattare una foto o scegliere un PDF.');
+    throw new AttachmentValidationError(
+      source === 'camera'
+        ? i18n.t('attachmentErrors.cameraPermissionDenied')
+        : i18n.t('attachmentErrors.libraryPermissionDenied'),
+    );
   }
 
   const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, exif: false };
@@ -33,7 +36,9 @@ export const pickImageAttachment = async (source: 'camera' | 'library'): Promise
   try {
     return await preparePhoto(result.assets[0]);
   } catch (error) {
-    throw new AttachmentValidationError(error instanceof Error ? error.message : 'Non è stato possibile preparare la fotografia.');
+    throw new AttachmentValidationError(
+      getTranslatedErrorMessage(error, 'attachmentErrors.preparePhotoFailed'),
+    );
   }
 };
 
@@ -72,6 +77,8 @@ export const pickPdfAttachment = async (): Promise<PickedAttachment | null> => {
         errorMessage: error instanceof Error ? error.message : String(error),
       });
     }
-    throw new AttachmentValidationError(error instanceof Error ? error.message : 'Il documento PDF non è valido o non è leggibile.');
+    throw new AttachmentValidationError(
+      getTranslatedErrorMessage(error, 'attachmentErrors.preparePdfFailed'),
+    );
   }
 };

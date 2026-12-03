@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { CalendarDays, ChevronRight, Gauge, Paperclip, Wrench } from 'lucide-react-native';
 import { AppColors, appRadius, appShadows, appSpacing } from '../../theme/theme';
 import { useAppColors } from '../../theme/ThemeContext';
@@ -18,6 +19,7 @@ export type MaintenanceItemProps = {
 };
 
 export const MaintenanceItem: React.FC<MaintenanceItemProps> = ({ record, onPress, vehicle, style }) => {
+  const { t } = useTranslation();
   const colors = useAppColors();
   const styles = createStyles(colors);
 
@@ -31,7 +33,7 @@ export const MaintenanceItem: React.FC<MaintenanceItemProps> = ({ record, onPres
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${vehicle ? `${vehicle.brand} ${vehicle.model}, ` : ''}${record.type}, ${formatCurrency(record.cost)}${record.hasAttachment ? ', con allegato' : ''}`}
+      accessibilityLabel={`${vehicle ? `${vehicle.brand} ${vehicle.model}, ` : ''}${record.type}, ${formatCurrency(record.cost)}${record.hasAttachment ? t('maintenanceItem.accessibilityWithAttachment') : ''}`}
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.pressed, style]}
     >
@@ -107,7 +109,7 @@ export const MaintenanceItem: React.FC<MaintenanceItemProps> = ({ record, onPres
       {record.hasAttachment ? (
         <View style={styles.attachmentBadge}>
           <Paperclip size={11} color={colors.primary} strokeWidth={2.4} />
-          <Text style={styles.attachmentText}>Allegato disponibile</Text>
+          <Text style={styles.attachmentText}>{t('maintenanceItem.attachmentAvailable')}</Text>
         </View>
       ) : null}
     </Pressable>

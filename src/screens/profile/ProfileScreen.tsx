@@ -2,6 +2,7 @@ import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   LayoutAnimation,
+  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -12,9 +13,11 @@ import {
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import {
   Calendar,
   CarFront,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -22,6 +25,7 @@ import {
   Crown,
   ExternalLink,
   FileDown,
+  Globe,
   Info,
   LogOut,
   Moon,
@@ -30,6 +34,7 @@ import {
   Sparkles,
   Trash2,
   UserRound,
+  X,
 } from 'lucide-react-native';
 import { ScreenShell } from '../../components/common/ScreenShell';
 import { ActionButton } from '../../components/common/ActionButton';
@@ -40,6 +45,8 @@ import { openAdPrivacyOptionsForm, useAdsServiceState } from '../../services/ads
 import { SubscriptionStatus } from '../../types';
 import { AppColors, appRadius, appShadows, appSpacing, appTypography } from '../../theme/theme';
 import { useAppColors, useThemePreference } from '../../theme/ThemeContext';
+import { LanguagePreference, getFormattingLocale, getTranslatedErrorMessage } from '../../i18n';
+import { useLanguagePreference } from '../../i18n/LanguageContext';
 
 type Props = NativeStackScreenProps<any>;
 
@@ -53,8 +60,11 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
   const colors = useAppColors();
   const styles = createStyles(colors);
   const { isDarkMode, setDarkMode } = useThemePreference();
+  const { t } = useTranslation();
+  const { languagePreference, deviceLanguage, setLanguagePreference } = useLanguagePreference();
 
   const [isLogoutDialogVisible, setIsLogoutDialogVisible] = useState(false);
+  const [isLanguageModalVisible, setIsLanguageModalVisible] = useState(false);
   const [isPlanExpanded, setIsPlanExpanded] = useState(false);
   const adsState = useAdsServiceState();
 
@@ -86,6 +96,20 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
   const togglePlanExpanded = () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setIsPlanExpanded((prev) => !prev);
+  };
+
+  const deviceLanguageDisplayName =
+    deviceLanguage === 'en' ? t('profile.language.options.en') : t('profile.language.options.it');
+  const currentLanguageLabel =
+    languagePreference === 'system'
+      ? t('profile.language.currentAutomatic', { language: deviceLanguageDisplayName })
+      : languagePreference === 'en'
+        ? t('profile.language.options.en')
+        : t('profile.language.options.it');
+
+  const handleSelectLanguage = (preference: LanguagePreference) => {
+    setIsLanguageModalVisible(false);
+    void setLanguagePreference(preference);
   };
 
   const handleLogout = () => {
@@ -124,23 +148,23 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
   const planBadgeLabel = !isPlanDetermining && plan
     ? isPermanentGrant
       ? plan.grantType === 'DEVELOPER'
-        ? 'Developer'
+        ? t('profile.planBadges.developer')
         : plan.grantType === 'TESTER'
-          ? 'Tester'
+          ? t('profile.planBadges.tester')
           : plan.grantType === 'COLLABORATOR'
-            ? 'Collaborator'
-            : 'Premium'
+            ? t('profile.planBadges.collaborator')
+            : t('profile.planBadges.premium')
       : plan.isPremium
-        ? 'Premium'
-        : 'Free'
-    : 'Caricamento...';
+        ? t('profile.planBadges.premium')
+        : t('profile.planBadges.free')
+    : t('profile.planLoadingBadge');
 
   // Formattazione prezzo mensile dinamico Google Play
   const formattedMonthlyPrice = isPriceLoading
-    ? 'Caricamento prezzo...'
+    ? t('premiumModal.priceLoading')
     : displayPrice
-      ? `${displayPrice} / mese`
-      : 'Prezzo non disponibile';
+      ? t('premiumModal.pricePerMonth', { price: displayPrice })
+      : t('profile.priceUnavailable');
 
   // Formattazione data di rinnovo / scadenza
   const formatIsoDate = (isoString: string | null | undefined): string | null => {
@@ -148,7 +172,7 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
     try {
       const d = new Date(isoString);
       if (isNaN(d.getTime())) return null;
-      return d.toLocaleDateString('it-IT', {
+      return d.toLocaleDateString(getFormattingLocale(), {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
@@ -162,39 +186,39 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
   const formatSubscriptionStatus = (status: SubscriptionStatus | null | undefined): string => {
     switch (status) {
       case 'ACTIVE':
-        return 'Attivo';
+        return t('profile.subscriptionStatus.active');
       case 'IN_GRACE_PERIOD':
-        return 'In periodo di grazia';
+        return t('profile.subscriptionStatus.inGracePeriod');
       case 'ON_HOLD':
-        return 'In sospeso';
+        return t('profile.subscriptionStatus.onHold');
       case 'PAUSED':
-        return 'In pausa';
+        return t('profile.subscriptionStatus.paused');
       case 'CANCELED':
-        return 'Annullato (attivo fino a scadenza)';
+        return t('profile.subscriptionStatus.canceled');
       case 'EXPIRED':
-        return 'Scaduto';
+        return t('profile.subscriptionStatus.expired');
       default:
-        return 'Attivo';
+        return t('profile.subscriptionStatus.active');
     }
   };
 
   const grantTitle =
     plan?.grantType === 'DEVELOPER'
-      ? 'Account Developer Abilitato'
+      ? t('profile.grantTitles.developer')
       : plan?.grantType === 'TESTER'
-        ? 'Account Tester Abilitato'
+        ? t('profile.grantTitles.tester')
         : plan?.grantType === 'COLLABORATOR'
-          ? 'Collaboratore MyGarage'
-          : 'MyGarage Premium Permanente';
+          ? t('profile.grantTitles.collaborator')
+          : t('profile.grantTitles.permanent');
 
   return (
     <ScreenShell>
       {/* Intestazione del profilo */}
       <View style={styles.headerBlock}>
-        <Text style={styles.eyebrow}>IL MIO GARAGE</Text>
-        <Text style={styles.title}>Profilo</Text>
+        <Text style={styles.eyebrow}>{t('profile.eyebrow')}</Text>
+        <Text style={styles.title}>{t('profile.title')}</Text>
         <Text style={styles.subtitle}>
-          Gestisci il tuo account, le preferenze dell'app e la sessione.
+          {t('profile.subtitle')}
         </Text>
       </View>
 
@@ -211,7 +235,7 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
         <View style={styles.userInfo}>
           <View style={styles.nameRow}>
             <Text style={styles.userName} numberOfLines={1}>
-              {user?.name ?? 'Utente'}
+              {user?.name ?? t('profile.defaultUserName')}
             </Text>
             <View style={[styles.statusBadge, isPremiumActive ? styles.premiumBadge : styles.freeBadge]}>
               <Text style={[styles.statusBadgeText, isPremiumActive ? styles.premiumBadgeText : styles.freeBadgeText]}>
@@ -227,13 +251,13 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
 
       {/* Sezione Piano & Vantaggi */}
       <View style={styles.sectionBlock}>
-        <Text style={styles.sectionTitle}>IL TUO PIANO</Text>
+        <Text style={styles.sectionTitle}>{t('profile.planSectionTitle')}</Text>
 
         {isPlanDetermining ? (
           /* Stato di caricamento iniziale del piano dal backend / verifica store in corso */
           <View style={styles.planLoadingCard}>
             <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={styles.planLoadingText}>Caricamento informazioni piano...</Text>
+            <Text style={styles.planLoadingText}>{t('profile.planLoading')}</Text>
           </View>
         ) : (
           /* Card a fisarmonica espandibile per tutti i tipi di piano (Free e Premium) */
@@ -250,7 +274,9 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             {/* Intestazione sempre visibile e cliccabile */}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={isPlanExpanded ? 'Comprimi dettagli piano' : 'Espandi dettagli piano'}
+              accessibilityLabel={
+                isPlanExpanded ? t('profile.collapsePlanAccessibility') : t('profile.expandPlanAccessibility')
+              }
               accessibilityState={{ expanded: isPlanExpanded }}
               onPress={togglePlanExpanded}
               style={({ pressed }) => [
@@ -279,7 +305,7 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
 
               <View style={styles.accordionTitleWrap}>
                 <View style={styles.accordionHeaderTopRow}>
-                  <Text style={styles.accordionHeaderTitle}>Il tuo piano</Text>
+                  <Text style={styles.accordionHeaderTitle}>{t('profile.planHeaderTitle')}</Text>
                   <View style={[styles.statusBadge, isPremiumActive ? styles.premiumBadge : styles.freeBadge]}>
                     <Text style={[styles.statusBadgeText, isPremiumActive ? styles.premiumBadgeText : styles.freeBadgeText]}>
                       {planBadgeLabel}
@@ -296,10 +322,10 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
 
                 <Text style={styles.accordionHeaderSubtitle} numberOfLines={1}>
                   {isPermanentGrant
-                    ? 'Vantaggi Premium attivi a tempo indeterminato'
+                    ? t('profile.planSubtitles.permanent')
                     : isPremiumActive
-                      ? 'Tutti i vantaggi Premium sono attivi'
-                      : 'Piano base gratuito con funzionalità essenziali'}
+                      ? t('profile.planSubtitles.premium')
+                      : t('profile.planSubtitles.free')}
                 </Text>
               </View>
 
@@ -323,33 +349,33 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
                     <View style={styles.grantTitleRow}>
                       <Text style={styles.premiumActiveTitle}>{grantTitle}</Text>
                       <View style={styles.permanentBadge}>
-                        <Text style={styles.permanentBadgeText}>Gratuito permanente</Text>
+                        <Text style={styles.permanentBadgeText}>{t('profile.permanentBadge')}</Text>
                       </View>
                     </View>
                     <Text style={styles.premiumActiveSubtitle}>
-                      Accesso completo e illimitato permanente a tutte le funzionalità.
+                      {t('profile.permanentSubtitle')}
                     </Text>
 
                     <Text style={styles.permanentGrantNotice}>
-                      Questo account dispone di un grant speciale permanente. Non sono richieste sottoscrizioni né rinnovi di pagamento.
+                      {t('profile.permanentGrantNotice')}
                     </Text>
 
                     <View style={styles.featureListActive}>
                       <View style={styles.featureItem}>
                         <CheckCircle2 size={15} color={colors.success} strokeWidth={2.4} />
-                        <Text style={styles.featureItemText}>Veicoli illimitati gestibili nel garage</Text>
+                        <Text style={styles.featureItemText}>{t('profile.features.unlimitedVehicles')}</Text>
                       </View>
                       <View style={styles.featureItem}>
                         <CheckCircle2 size={15} color={colors.success} strokeWidth={2.4} />
-                        <Text style={styles.featureItemText}>Allegati illimitati PDF e JPEG alle manutenzioni</Text>
+                        <Text style={styles.featureItemText}>{t('profile.features.unlimitedAttachments')}</Text>
                       </View>
                       <View style={styles.featureItem}>
                         <CheckCircle2 size={15} color={colors.success} strokeWidth={2.4} />
-                        <Text style={styles.featureItemText}>Esportazione completa dello storico in formato PDF</Text>
+                        <Text style={styles.featureItemText}>{t('profile.features.pdfExport')}</Text>
                       </View>
                       <View style={styles.featureItem}>
                         <CheckCircle2 size={15} color={colors.success} strokeWidth={2.4} />
-                        <Text style={styles.featureItemText}>Esperienza fluida e senza annunci pubblicitari</Text>
+                        <Text style={styles.featureItemText}>{t('profile.features.noAdsPrompt')}</Text>
                       </View>
                     </View>
                   </>
@@ -357,16 +383,16 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
                   /* 2. UTENTE PREMIUM CON ABBONAMENTO GOOGLE PLAY */
                   <>
                     <View style={styles.premiumExpandedHeader}>
-                      <Text style={styles.premiumActiveTitle}>MyGarage Premium Attivo</Text>
+                      <Text style={styles.premiumActiveTitle}>{t('profile.premiumActiveTitle')}</Text>
                       <Text style={styles.premiumActiveSubtitle}>
-                        Abbonamento Google Play attivo e sincronizzato.
+                        {t('profile.premiumActiveSubtitle')}
                       </Text>
                     </View>
 
                     {/* Box dettagli abbonamento Google Play */}
                     <View style={styles.subscriptionDetailsBox}>
                       <View style={styles.subscriptionDetailRow}>
-                        <Text style={styles.subscriptionDetailLabel}>Stato abbonamento:</Text>
+                        <Text style={styles.subscriptionDetailLabel}>{t('profile.subscriptionStatusLabel')}</Text>
                         <View style={styles.statusPill}>
                           <Text style={styles.statusPillText}>
                             {formatSubscriptionStatus(plan.subscriptionStatus)}
@@ -377,7 +403,7 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
                       {plan.expiresAt && (
                         <View style={styles.subscriptionDetailRow}>
                           <Text style={styles.subscriptionDetailLabel}>
-                            {plan.autoRenewing ? 'Prossimo rinnovo:' : 'Scadenza abbonamento:'}
+                            {plan.autoRenewing ? t('profile.nextRenewalLabel') : t('profile.expiryLabel')}
                           </Text>
                           <View style={styles.dateRow}>
                             <Calendar size={13} color={colors.text} strokeWidth={2} />
@@ -389,7 +415,7 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
                       )}
 
                       <View style={styles.subscriptionDetailRow}>
-                        <Text style={styles.subscriptionDetailLabel}>Costo del piano:</Text>
+                        <Text style={styles.subscriptionDetailLabel}>{t('profile.planCostLabel')}</Text>
                         <Text style={styles.subscriptionDetailValue}>{formattedMonthlyPrice}</Text>
                       </View>
                     </View>
@@ -398,26 +424,26 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
                     <View style={styles.featureListActive}>
                       <View style={styles.featureItem}>
                         <CheckCircle2 size={15} color={colors.success} strokeWidth={2.4} />
-                        <Text style={styles.featureItemText}>Veicoli illimitati gestibili nel garage</Text>
+                        <Text style={styles.featureItemText}>{t('profile.features.unlimitedVehicles')}</Text>
                       </View>
                       <View style={styles.featureItem}>
                         <CheckCircle2 size={15} color={colors.success} strokeWidth={2.4} />
-                        <Text style={styles.featureItemText}>Allegati illimitati PDF e JPEG alle manutenzioni</Text>
+                        <Text style={styles.featureItemText}>{t('profile.features.unlimitedAttachments')}</Text>
                       </View>
                       <View style={styles.featureItem}>
                         <CheckCircle2 size={15} color={colors.success} strokeWidth={2.4} />
-                        <Text style={styles.featureItemText}>Esportazione completa dello storico in PDF</Text>
+                        <Text style={styles.featureItemText}>{t('profile.features.pdfExport')}</Text>
                       </View>
                       <View style={styles.featureItem}>
                         <CheckCircle2 size={15} color={colors.success} strokeWidth={2.4} />
-                        <Text style={styles.featureItemText}>Esperienza fluida e senza pubblicità</Text>
+                        <Text style={styles.featureItemText}>{t('profile.features.noAdsSmooth')}</Text>
                       </View>
                     </View>
 
                     {/* Pulsanti azioni abbonamento */}
                     <View style={styles.planCardActions}>
                       <ActionButton
-                        title="Gestisci abbonamento"
+                        title={t('profile.manageSubscription')}
                         variant="secondary"
                         icon={<ExternalLink size={16} color={colors.primary} strokeWidth={2.2} />}
                         onPress={handleManageSubscriptions}
@@ -429,10 +455,10 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
                   /* 3. UTENTE FREE - DETTAGLI E PROMOZIONE PREMIUM */
                   <>
                     <View style={styles.freeExpandedHeader}>
-                      <Text style={styles.compactPromoEyebrow}>PIANO ATTUALE: FREE</Text>
-                      <Text style={styles.compactPromoTitle}>MyGarage Premium</Text>
+                      <Text style={styles.compactPromoEyebrow}>{t('profile.freePlanEyebrow')}</Text>
+                      <Text style={styles.compactPromoTitle}>{t('profile.freePlanTitle')}</Text>
                       <Text style={styles.compactPromoSubtitle}>
-                        Sblocca tutte le funzionalità di MyGarage senza limiti.
+                        {t('profile.freePlanSubtitle')}
                       </Text>
                     </View>
 
@@ -440,26 +466,26 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
                     <View style={styles.featureListActive}>
                       <View style={styles.featureItem}>
                         <CheckCircle2 size={15} color={colors.primary} strokeWidth={2.4} />
-                        <Text style={styles.featureItemText}>Veicoli illimitati gestibili nel garage</Text>
+                        <Text style={styles.featureItemText}>{t('profile.features.unlimitedVehicles')}</Text>
                       </View>
                       <View style={styles.featureItem}>
                         <CheckCircle2 size={15} color={colors.primary} strokeWidth={2.4} />
-                        <Text style={styles.featureItemText}>Allegati illimitati PDF e JPEG alle manutenzioni</Text>
+                        <Text style={styles.featureItemText}>{t('profile.features.unlimitedAttachments')}</Text>
                       </View>
                       <View style={styles.featureItem}>
                         <CheckCircle2 size={15} color={colors.primary} strokeWidth={2.4} />
-                        <Text style={styles.featureItemText}>Esportazione completa dello storico in PDF</Text>
+                        <Text style={styles.featureItemText}>{t('profile.features.pdfExport')}</Text>
                       </View>
                       <View style={styles.featureItem}>
                         <CheckCircle2 size={15} color={colors.primary} strokeWidth={2.4} />
-                        <Text style={styles.featureItemText}>Esperienza fluida e senza pubblicità</Text>
+                        <Text style={styles.featureItemText}>{t('profile.features.noAdsSmooth')}</Text>
                       </View>
                     </View>
 
                     {/* Pulsanti Azione per Utente Free */}
                     <View style={styles.planCardActions}>
                       <ActionButton
-                        title="Scopri Premium"
+                        title={t('profile.discoverPremium')}
                         variant="primary"
                         icon={<Crown size={16} color={colors.white} strokeWidth={2.4} />}
                         onPress={handleDiscoverPremium}
@@ -476,13 +502,13 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
 
       {/* Sezione Impostazioni */}
       <View style={styles.sectionBlock}>
-        <Text style={styles.sectionTitle}>IMPOSTAZIONI</Text>
+        <Text style={styles.sectionTitle}>{t('profile.settingsTitle')}</Text>
 
         <View style={styles.settingsCard}>
           {/* Riga: Modifica dati personali */}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Modifica dati personali"
+            accessibilityLabel={t('profile.editProfileLabel')}
             onPress={() => navigation.navigate('ProfileEdit')}
             style={({ pressed }) => [styles.settingRow, pressed && styles.settingRowPressed]}
           >
@@ -491,8 +517,8 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             </View>
 
             <View style={styles.settingContent}>
-              <Text style={styles.settingLabel}>Dati personali</Text>
-              <Text style={styles.settingHint}>Modifica nome ed email</Text>
+              <Text style={styles.settingLabel}>{t('profile.editProfileLabel')}</Text>
+              <Text style={styles.settingHint}>{t('profile.editProfileHint')}</Text>
             </View>
 
             <ChevronRight size={18} color={colors.muted} />
@@ -507,12 +533,12 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             </View>
 
             <View style={styles.settingContent}>
-              <Text style={styles.settingLabel}>Tema scuro</Text>
-              <Text style={styles.settingHint}>Riduci la luminosità dell'interfaccia</Text>
+              <Text style={styles.settingLabel}>{t('profile.darkModeLabel')}</Text>
+              <Text style={styles.settingHint}>{t('profile.darkModeHint')}</Text>
             </View>
 
             <Switch
-              accessibilityLabel="Attiva o disattiva tema scuro"
+              accessibilityLabel={t('profile.darkModeAccessibility')}
               value={isDarkMode}
               onValueChange={setDarkMode}
               trackColor={{ false: colors.border, true: colors.primary }}
@@ -520,12 +546,33 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             />
           </View>
 
+          <View style={styles.rowDivider} />
+
+          {/* Riga: Lingua applicazione */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('profile.language.rowAccessibilityLabel')}
+            onPress={() => setIsLanguageModalVisible(true)}
+            style={({ pressed }) => [styles.settingRow, pressed && styles.settingRowPressed]}
+          >
+            <View style={styles.settingIconWrap}>
+              <Globe size={18} color={colors.primary} strokeWidth={2} />
+            </View>
+
+            <View style={styles.settingContent}>
+              <Text style={styles.settingLabel}>{t('profile.language.rowLabel')}</Text>
+              <Text style={styles.settingHint}>{currentLanguageLabel}</Text>
+            </View>
+
+            <ChevronRight size={18} color={colors.muted} />
+          </Pressable>
+
           {adsState.privacyOptionsRequired && !isPremiumActive && (
             <>
               <View style={styles.rowDivider} />
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Preferenze privacy annunci"
+                accessibilityLabel={t('profile.adPrivacyLabel')}
                 onPress={() => {
                   void openAdPrivacyOptionsForm();
                 }}
@@ -536,8 +583,8 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
                 </View>
 
                 <View style={styles.settingContent}>
-                  <Text style={styles.settingLabel}>Preferenze privacy annunci</Text>
-                  <Text style={styles.settingHint}>Gestisci il consenso per la pubblicità</Text>
+                  <Text style={styles.settingLabel}>{t('profile.adPrivacyLabel')}</Text>
+                  <Text style={styles.settingHint}>{t('profile.adPrivacyHint')}</Text>
                 </View>
 
                 <ChevronRight size={18} color={colors.muted} />
@@ -550,7 +597,7 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
           {/* Riga: Elimina account */}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Elimina account"
+            accessibilityLabel={t('profile.deleteAccountLabel')}
             onPress={() => navigation.navigate('DeleteAccount')}
             style={({ pressed }) => [styles.settingRow, pressed && styles.settingRowPressed]}
           >
@@ -559,8 +606,8 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             </View>
 
             <View style={styles.settingContent}>
-              <Text style={[styles.settingLabel, { color: colors.danger }]}>Elimina account</Text>
-              <Text style={styles.settingHint}>Rimuovi definitivamente account e dati</Text>
+              <Text style={[styles.settingLabel, { color: colors.danger }]}>{t('profile.deleteAccountLabel')}</Text>
+              <Text style={styles.settingHint}>{t('profile.deleteAccountHint')}</Text>
             </View>
 
             <ChevronRight size={18} color={colors.muted} />
@@ -570,7 +617,7 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
 
       {/* Sezione Informazioni Applicazione */}
       <View style={styles.sectionBlock}>
-        <Text style={styles.sectionTitle}>INFORMAZIONI</Text>
+        <Text style={styles.sectionTitle}>{t('profile.infoTitle')}</Text>
 
         <View style={styles.settingsCard}>
           <View style={styles.settingRow}>
@@ -579,8 +626,8 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             </View>
 
             <View style={styles.settingContent}>
-              <Text style={styles.settingLabel}>Versione app</Text>
-              <Text style={styles.settingHint}>Il Mio Garage per Android & iOS</Text>
+              <Text style={styles.settingLabel}>{t('profile.appVersionLabel')}</Text>
+              <Text style={styles.settingHint}>{t('profile.appVersionHint')}</Text>
             </View>
 
             <View style={styles.versionBadge}>
@@ -593,7 +640,7 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
       {/* Sezione Logout */}
       <View style={styles.logoutBlock}>
         <ActionButton
-          title="Esci dall'account"
+          title={t('profile.logoutCta')}
           variant="danger"
           icon={<LogOut size={16} color={colors.white} strokeWidth={2.4} />}
           onPress={() => setIsLogoutDialogVisible(true)}
@@ -603,10 +650,10 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
       {/* Dialog di conferma logout */}
       <AppDialog
         visible={isLogoutDialogVisible}
-        title="Vuoi uscire?"
-        message="La sessione del tuo account verrà terminata. Per accedere nuovamente dovrai inserire le tue credenziali."
-        confirmLabel="Esci"
-        cancelLabel="Annulla"
+        title={t('profile.logoutDialogTitle')}
+        message={t('profile.logoutDialogMessage')}
+        confirmLabel={t('profile.logoutConfirm')}
+        cancelLabel={t('common.cancel')}
         tone="danger"
         onDismiss={() => setIsLogoutDialogVisible(false)}
         onConfirm={handleLogout}
@@ -615,10 +662,10 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
       {/* Dialog di gestione errori Google Play Billing / retry verifica */}
       <AppDialog
         visible={Boolean(billingError)}
-        title={billingError?.isRetryable ? 'Verifica in sospeso' : 'Google Play Billing'}
-        message={billingError?.message ?? ''}
-        confirmLabel={billingError?.isRetryable ? 'Riprova verifica' : 'Chiudi'}
-        cancelLabel={billingError?.isRetryable ? 'Annulla' : undefined}
+        title={billingError?.isRetryable ? t('profile.billingDialogPendingTitle') : t('profile.billingDialogTitle')}
+        message={billingError ? getTranslatedErrorMessage(billingError) : ''}
+        confirmLabel={billingError?.isRetryable ? t('premiumModal.retryVerification') : t('common.close')}
+        cancelLabel={billingError?.isRetryable ? t('common.cancel') : undefined}
         tone={billingError?.isRetryable ? 'info' : 'error'}
         onDismiss={clearError}
         onConfirm={() => {
@@ -630,6 +677,102 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
         }}
         onCancel={clearError}
       />
+
+      {/* Modale selezione lingua */}
+      <Modal
+        animationType="fade"
+        transparent
+        visible={isLanguageModalVisible}
+        onRequestClose={() => setIsLanguageModalVisible(false)}
+        statusBarTranslucent
+      >
+        <View style={styles.languageBackdrop}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('common.cancel')}
+            onPress={() => setIsLanguageModalVisible(false)}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={styles.languageModalCard}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('common.cancel')}
+              onPress={() => setIsLanguageModalVisible(false)}
+              style={styles.languageCloseButton}
+              hitSlop={14}
+            >
+              <X size={20} color={colors.text} />
+            </Pressable>
+
+            <View style={styles.languageIconWrap}>
+              <Globe size={22} color={colors.primary} strokeWidth={2} />
+            </View>
+            <Text style={styles.languageModalTitle}>{t('profile.language.modalTitle')}</Text>
+            <Text style={styles.languageModalSubtitle}>{t('profile.language.modalSubtitle')}</Text>
+
+            <View style={styles.languageOptionsList}>
+              {(
+                [
+                  {
+                    value: 'system' as LanguagePreference,
+                    label: t('profile.language.options.system'),
+                    hint: t('profile.language.options.systemHint', {
+                      language: deviceLanguageDisplayName,
+                    }),
+                  },
+                  {
+                    value: 'it' as LanguagePreference,
+                    label: t('profile.language.options.it'),
+                    hint: null,
+                  },
+                  {
+                    value: 'en' as LanguagePreference,
+                    label: t('profile.language.options.en'),
+                    hint: null,
+                  },
+                ]
+              ).map((option) => {
+                const isSelected = languagePreference === option.value;
+                return (
+                  <Pressable
+                    key={option.value}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: isSelected }}
+                    onPress={() => handleSelectLanguage(option.value)}
+                    style={({ pressed }) => [
+                      styles.languageOptionRow,
+                      isSelected && styles.languageOptionRowSelected,
+                      pressed && styles.settingRowPressed,
+                    ]}
+                  >
+                    <View style={styles.languageOptionTextWrap}>
+                      <Text
+                        style={[
+                          styles.languageOptionLabel,
+                          isSelected && styles.languageOptionLabelSelected,
+                        ]}
+                      >
+                        {option.label}
+                      </Text>
+                      {option.hint ? (
+                        <Text style={styles.languageOptionHint}>{option.hint}</Text>
+                      ) : null}
+                    </View>
+                    {isSelected ? <Check size={18} color={colors.primary} strokeWidth={2.4} /> : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <ActionButton
+              title={t('common.cancel')}
+              variant="secondary"
+              onPress={() => setIsLanguageModalVisible(false)}
+              fullWidth
+            />
+          </View>
+        </View>
+      </Modal>
     </ScreenShell>
   );
 };
@@ -1105,5 +1248,92 @@ const createStyles = (colors: AppColors) =>
       borderTopWidth: 1,
       borderTopColor: colors.border,
       gap: appSpacing.xs,
+    },
+    languageBackdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(15, 23, 42, 0.45)',
+      justifyContent: 'center',
+      padding: appSpacing.lg,
+    },
+    languageModalCard: {
+      backgroundColor: colors.card,
+      borderRadius: appRadius.lg,
+      padding: appSpacing.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      position: 'relative',
+      ...appShadows.card,
+    },
+    languageCloseButton: {
+      position: 'absolute',
+      top: 10,
+      right: 10,
+      width: 36,
+      height: 36,
+      borderRadius: appRadius.full,
+      alignItems: 'center',
+      justifyContent: 'center',
+      zIndex: 2,
+    },
+    languageIconWrap: {
+      width: 44,
+      height: 44,
+      borderRadius: appRadius.full,
+      backgroundColor: colors.primarySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: appSpacing.md,
+    },
+    languageModalTitle: {
+      ...appTypography.title,
+      color: colors.text,
+      fontFamily: 'Manrope_700Bold',
+      marginBottom: 4,
+    },
+    languageModalSubtitle: {
+      ...appTypography.caption,
+      color: colors.muted,
+      fontSize: 13,
+      lineHeight: 18,
+      marginBottom: appSpacing.md,
+    },
+    languageOptionsList: {
+      gap: appSpacing.xs,
+      marginBottom: appSpacing.md,
+    },
+    languageOptionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: appSpacing.sm,
+      paddingVertical: appSpacing.sm,
+      paddingHorizontal: appSpacing.md,
+      borderRadius: appRadius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.background,
+    },
+    languageOptionRowSelected: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primarySoft,
+    },
+    languageOptionTextWrap: {
+      flex: 1,
+    },
+    languageOptionLabel: {
+      ...appTypography.body,
+      color: colors.text,
+      fontFamily: 'Manrope_600SemiBold',
+      fontSize: 14,
+    },
+    languageOptionLabelSelected: {
+      color: colors.primary,
+      fontFamily: 'Manrope_700Bold',
+    },
+    languageOptionHint: {
+      ...appTypography.caption,
+      color: colors.muted,
+      fontSize: 12,
+      marginTop: 2,
     },
   });

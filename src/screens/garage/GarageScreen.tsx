@@ -12,10 +12,13 @@ import { AppColors, appRadius, appShadows, appSpacing, appTypography } from '../
 import { useAppColors } from '../../theme/ThemeContext';
 import { navigateToPremium } from '../../utils/navigationUtils';
 import { Vehicle } from '../../types';
+import { useTranslation } from 'react-i18next';
+import { getTranslatedErrorMessage } from '../../i18n';
 
 type Props = NativeStackScreenProps<any>;
 
 export const GarageScreen: React.FC<Props> = ({ navigation }) => {
+  const { t } = useTranslation();
   const {
     vehicles,
     maintenanceRecords,
@@ -62,7 +65,7 @@ export const GarageScreen: React.FC<Props> = ({ navigation }) => {
       if (code === 'UPGRADE_REQUIRED') {
         void refreshPlan();
       }
-      setErrorDialog(err?.message || 'Impossibile impostare il veicolo come principale. Riprova tra poco.');
+      setErrorDialog(getTranslatedErrorMessage(err, 'garage.errorFallback'));
     }
   };
 
@@ -75,10 +78,10 @@ export const GarageScreen: React.FC<Props> = ({ navigation }) => {
 
       {/* Intestazione */}
       <View style={styles.headerBlock}>
-        <Text style={styles.eyebrow}>IL MIO GARAGE</Text>
+        <Text style={styles.eyebrow}>{t('garage.eyebrow')}</Text>
         <View style={styles.headerRow}>
           <View style={styles.titleWithCount}>
-            <Text style={styles.title}>I tuoi veicoli</Text>
+            <Text style={styles.title}>{t('garage.title')}</Text>
             {vehicles.length > 0 ? (
               <View style={styles.countBadge}>
                 <Text style={styles.countBadgeText}>{vehicles.length}</Text>
@@ -86,23 +89,19 @@ export const GarageScreen: React.FC<Props> = ({ navigation }) => {
             ) : null}
           </View>
           <ActionButton
-            title="Aggiungi"
+            title={t('garage.addCta')}
             size="compact"
             icon={<Plus size={14} color={colors.white} strokeWidth={2.4} />}
             onPress={handleAddVehiclePress}
           />
         </View>
-        <Text style={styles.subtitle}>
-          Gestisci il tuo parco veicoli, monitora chilometraggi e storico interventi.
-        </Text>
+        <Text style={styles.subtitle}>{t('garage.subtitle')}</Text>
       </View>
 
       {/* Barra riepilogo elenco */}
       <View style={styles.overviewBar}>
-        <Text style={styles.overviewLabel}>PARCO VEICOLI</Text>
-        <Text style={styles.overviewCount}>
-          {vehicles.length} {vehicles.length === 1 ? 'veicolo registrato' : 'veicoli registrati'}
-        </Text>
+        <Text style={styles.overviewLabel}>{t('garage.overviewLabel')}</Text>
+        <Text style={styles.overviewCount}>{t('garage.count', { count: vehicles.length })}</Text>
       </View>
 
       {/* Elenco veicoli o Stato vuoto */}
@@ -111,12 +110,10 @@ export const GarageScreen: React.FC<Props> = ({ navigation }) => {
           <View style={styles.emptyIconWrap}>
             <CarFront size={32} color={colors.primary} strokeWidth={1.8} />
           </View>
-          <Text style={styles.emptyTitle}>Il tuo garage è vuoto</Text>
-          <Text style={styles.emptySubtitle}>
-            Aggiungi la tua prima auto, moto o furgone per iniziare a monitorare manutenzioni, scadenze e costi.
-          </Text>
+          <Text style={styles.emptyTitle}>{t('garage.empty.title')}</Text>
+          <Text style={styles.emptySubtitle}>{t('garage.empty.message')}</Text>
           <ActionButton
-            title="Aggiungi il primo veicolo"
+            title={t('garage.empty.cta')}
             icon={<Plus size={16} color={colors.white} strokeWidth={2.4} />}
             onPress={handleAddVehiclePress}
           />
@@ -138,7 +135,7 @@ export const GarageScreen: React.FC<Props> = ({ navigation }) => {
       {/* Dialog di errore */}
       <AppDialog
         visible={errorDialog !== null}
-        title="Operazione non riuscita"
+        title={t('garage.errorTitle')}
         message={errorDialog ?? ''}
         tone="danger"
         onDismiss={() => setErrorDialog(null)}

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { TextInput } from 'react-native-paper';
 import {
   AlertTriangle,
@@ -23,10 +24,12 @@ import { signInWithGoogle } from '../../services/googleAuth';
 import { useApp } from '../../store/AppContext';
 import { AppColors, appRadius, appShadows, appSpacing, appTypography } from '../../theme/theme';
 import { useAppColors } from '../../theme/ThemeContext';
+import { getTranslatedErrorMessage } from '../../i18n';
 
 type Props = NativeStackScreenProps<any>;
 
 export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
+  const { t } = useTranslation();
   const { user, plan, deleteAccount } = useApp();
   const { openManageSubscriptions } = useBilling();
   const colors = useAppColors();
@@ -93,8 +96,8 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
       await openManageSubscriptions();
     } catch {
       setInfoDialog({
-        title: 'Google Play Store',
-        message: 'Impossibile aprire la gestione abbonamenti su Google Play al momento.',
+        title: t('deleteAccount.playStoreDialogTitle'),
+        message: t('deleteAccount.playStoreDialogError'),
         tone: 'error',
       });
     }
@@ -113,9 +116,7 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
       setGoogleAccountEmail(result.email);
     } catch (error) {
       setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : 'Verifica con Google non riuscita. Riprova.',
+        getTranslatedErrorMessage(error, 'deleteAccount.errors.googleVerifyFailed'),
       );
     } finally {
       setIsVerifyingGoogle(false);
@@ -127,38 +128,32 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
     setErrorMessage(null);
 
     if (!hasSupportedAuthMethod) {
-      setErrorMessage(
-        'Impossibile verificare l’identità di questo account. Contatta l’assistenza per procedere.',
-      );
+      setErrorMessage(t('deleteAccount.errors.unsupportedAuth'));
       return;
     }
 
     if (showSubscriptionWarning && !hasConfirmedSubscriptionWarning) {
-      setErrorMessage(
-        'Conferma di aver preso visione dell’avviso sull’abbonamento Google Play prima di continuare.',
-      );
+      setErrorMessage(t('deleteAccount.errors.subscriptionConfirmRequired'));
       return;
     }
 
     if (requiresPassword && !password.trim()) {
-      setErrorMessage('Inserisci la tua password attuale per confermare l’eliminazione.');
+      setErrorMessage(t('deleteAccount.errors.passwordRequired'));
       return;
     }
 
     if (requiresGoogleReauth && !googleIdToken) {
-      setErrorMessage('Completa prima la verifica con Google per confermare la tua identità.');
+      setErrorMessage(t('deleteAccount.errors.googleVerifyRequired'));
       return;
     }
 
     if (hasGoogleEmailMismatch) {
-      setErrorMessage(
-        'L’account Google selezionato non corrisponde all’email del tuo account MyGarage. Seleziona l’account Google corretto per continuare.',
-      );
+      setErrorMessage(t('deleteAccount.googleMismatchSubmitError'));
       return;
     }
 
     if (!hasConfirmedDeletion) {
-      setErrorMessage('Spunta la conferma finale per procedere con l’eliminazione definitiva.');
+      setErrorMessage(t('deleteAccount.errors.finalConfirmRequired'));
       return;
     }
 
@@ -195,10 +190,7 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
         if (error.code === 'SUBSCRIPTION_CONFIRMATION_REQUIRED' || error.status === 409) {
           setForceSubscriptionWarning(true);
           setHasConfirmedSubscriptionWarning(false);
-          setErrorMessage(
-            error.message ||
-              'Hai un abbonamento Google Play attivo con rinnovo automatico. Conferma la presa visione dell’avviso prima di procedere.',
-          );
+          setErrorMessage(t('deleteAccount.errors.subscriptionConflictFallback'));
           return;
         }
 
@@ -209,27 +201,25 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
           }
           setErrorMessage(
             requiresPassword
-              ? 'Password errata o non valida. Controlla e riprova.'
-              : 'Verifica Google non valida o scaduta. Ripeti l’accesso con Google.',
+              ? t('deleteAccount.errors.passwordUnauthorized')
+              : t('deleteAccount.errors.googleUnauthorized'),
           );
           return;
         }
 
         if (error.code === 'NETWORK_ERROR' || error.status === 0 || error.status >= 500) {
-          setErrorMessage(
-            'Errore temporaneo di connessione o del server. Il tuo account non è stato eliminato: riprova tra poco.',
-          );
+          setErrorMessage(t('deleteAccount.errors.networkOrServer'));
           return;
         }
 
-        setErrorMessage(error.message || 'Impossibile completare l’eliminazione dell’account.');
+        setErrorMessage(
+          getTranslatedErrorMessage(error, 'deleteAccount.errors.genericFailed'),
+        );
         return;
       }
 
       setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : 'Impossibile completare l’eliminazione dell’account. Riprova.',
+        getTranslatedErrorMessage(error, 'deleteAccount.errors.genericFailed'),
       );
     } finally {
       isSubmittingRef.current = false;
@@ -250,7 +240,7 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
   return (
     <ScreenShell>
       <ScreenContextHeader
-        label="PROFILO"
+        label={t('deleteAccount.contextLabel')}
         onBack={() => {
           if (!isSubmittingRef.current) {
             navigation.goBack();
@@ -258,10 +248,10 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
         }}
       />
 
-      <Text style={styles.eyebrow}>GESTIONE ACCOUNT</Text>
-      <Text style={styles.title}>Elimina account</Text>
+      <Text style={styles.eyebrow}>{t('deleteAccount.eyebrow')}</Text>
+      <Text style={styles.title}>{t('deleteAccount.title')}</Text>
       <Text style={styles.subtitle}>
-        Questa operazione è definitiva e diversa dalla semplice disconnessione (Esci dall'account).
+        {t('deleteAccount.subtitle')}
       </Text>
 
       {/* Card informativa sulle conseguenze */}
@@ -271,19 +261,23 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
             <AlertTriangle size={20} color={colors.danger} strokeWidth={2.2} />
           </View>
           <View style={styles.cardHeaderText}>
-            <Text style={styles.cardTitle}>Operazione irreversibile</Text>
+            <Text style={styles.cardTitle}>{t('deleteAccount.warningTitle')}</Text>
             <Text style={styles.cardHint}>
-              Tutti i seguenti dati saranno eliminati definitivamente e non potranno essere recuperati:
+              {t('deleteAccount.warningHint')}
             </Text>
           </View>
         </View>
 
         <View style={styles.bulletList}>
-          <Text style={styles.bulletItem}>• Il tuo account MyGarage ({user?.email ?? 'utente'})</Text>
-          <Text style={styles.bulletItem}>• Tutti i veicoli registrati</Text>
-          <Text style={styles.bulletItem}>• Tutte le manutenzioni e gli interventi</Text>
-          <Text style={styles.bulletItem}>• Tutti i costi e lo storico spese</Text>
-          <Text style={styles.bulletItem}>• Tutti gli allegati PDF e immagini</Text>
+          <Text style={styles.bulletItem}>
+            {t('deleteAccount.bulletAccount', {
+              email: user?.email ?? t('deleteAccount.bulletAccountFallback'),
+            })}
+          </Text>
+          <Text style={styles.bulletItem}>{t('deleteAccount.bulletVehicles')}</Text>
+          <Text style={styles.bulletItem}>{t('deleteAccount.bulletMaintenances')}</Text>
+          <Text style={styles.bulletItem}>{t('deleteAccount.bulletCosts')}</Text>
+          <Text style={styles.bulletItem}>{t('deleteAccount.bulletAttachments')}</Text>
         </View>
       </View>
 
@@ -295,16 +289,16 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
               <ShieldAlert size={20} color="#D97706" strokeWidth={2.2} />
             </View>
             <View style={styles.cardHeaderText}>
-              <Text style={styles.subscriptionTitle}>Abbonamento Google Play attivo</Text>
+              <Text style={styles.subscriptionTitle}>{t('deleteAccount.subscriptionTitle')}</Text>
             </View>
           </View>
 
           <Text style={styles.subscriptionBody}>
-            L'eliminazione del tuo account MyGarage non annulla il rinnovo automatico del tuo abbonamento Google Play. Per interrompere i pagamenti, devi gestire o annullare l'abbonamento direttamente su Google Play.
+            {t('deleteAccount.subscriptionBody')}
           </Text>
 
           <ActionButton
-            title="Gestisci abbonamento su Google Play"
+            title={t('deleteAccount.manageSubscriptionCta')}
             variant="secondary"
             icon={<ExternalLink size={15} color={colors.primary} strokeWidth={2.2} />}
             onPress={handleOpenGooglePlaySubscriptions}
@@ -329,7 +323,7 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
               <Square size={20} color={colors.muted} strokeWidth={2} />
             )}
             <Text style={styles.checkboxLabel}>
-              Ho compreso che l'eliminazione dell'account non annulla l'abbonamento Google Play e devo gestirlo su Play Store.
+              {t('deleteAccount.subscriptionCheckbox')}
             </Text>
           </Pressable>
         </View>
@@ -337,22 +331,22 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
 
       {/* Card verifica identità */}
       <View style={styles.formCard}>
-        <Text style={styles.sectionLabel}>VERIFICA IDENTITÀ</Text>
+        <Text style={styles.sectionLabel}>{t('deleteAccount.identitySectionLabel')}</Text>
 
         {!hasSupportedAuthMethod ? (
           <View style={styles.errorBanner}>
             <AlertTriangle size={16} color={colors.danger} strokeWidth={2.2} />
             <Text style={styles.errorBannerText}>
-              Metodo di autenticazione dell'account non determinabile. Impossibile verificare l'identità per l'eliminazione.
+              {t('deleteAccount.unsupportedAuthMethod')}
             </Text>
           </View>
         ) : requiresPassword ? (
           <>
             <Text style={styles.fieldHelper}>
-              Inserisci la password attuale del tuo account per confermare la tua identità.
+              {t('deleteAccount.passwordHelper')}
             </Text>
             <TextInput
-              label="Password attuale"
+              label={t('deleteAccount.passwordLabel')}
               mode="outlined"
               value={password}
               onChangeText={(value) => {
@@ -365,7 +359,7 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
               editable={!isSubmitting}
               right={(
                 <TextInput.Icon
-                  accessibilityLabel={showPassword ? 'Nascondi password' : 'Mostra password'}
+                  accessibilityLabel={showPassword ? t('common.hidePassword') : t('common.showPassword')}
                   onPress={() => setShowPassword((prev) => !prev)}
                   icon={({ color, size }) => (
                     showPassword ? <EyeOff size={size} color={color} /> : <Eye size={size} color={color} />
@@ -378,7 +372,7 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
         ) : (
           <>
             <Text style={styles.fieldHelper}>
-              Per eliminare un account collegato a Google è necessaria una nuova verifica con Google.
+              {t('deleteAccount.googleHelper')}
             </Text>
 
             {googleIdToken ? (
@@ -386,8 +380,8 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
                 <View style={styles.selectedGoogleAccountBox}>
                   <Text style={styles.selectedGoogleAccountText}>
                     {googleAccountEmail
-                      ? `Account Google selezionato: ${googleAccountEmail}`
-                      : 'Account Google selezionato (email non disponibile)'}
+                      ? t('deleteAccount.googleSelectedAccount', { email: googleAccountEmail })
+                      : t('deleteAccount.googleSelectedUnknown')}
                   </Text>
                 </View>
 
@@ -395,16 +389,19 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
                   <View style={styles.errorBanner}>
                     <AlertTriangle size={16} color={colors.danger} strokeWidth={2.2} />
                     <Text style={styles.errorBannerText}>
-                      L'account Google selezionato ({googleAccountEmail}) è diverso dall'email del tuo account MyGarage ({user?.email}). Cambia account Google prima di procedere.
+                      {t('deleteAccount.googleMismatchBanner', {
+                        selectedEmail: googleAccountEmail,
+                        userEmail: user?.email,
+                      })}
                     </Text>
                   </View>
                 )}
 
                 <ActionButton
-                  title="Cambia account Google"
+                  title={t('deleteAccount.changeGoogleAccount')}
                   variant="secondary"
                   loading={isVerifyingGoogle}
-                  loadingTitle="Verifica in corso..."
+                  loadingTitle={t('deleteAccount.verifyingGoogle')}
                   disabled={isSubmitting || isVerifyingGoogle}
                   onPress={handleVerifyWithGoogle}
                   fullWidth
@@ -413,10 +410,10 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
               </>
             ) : (
               <ActionButton
-                title="Verifica con Google"
+                title={t('deleteAccount.verifyWithGoogle')}
                 variant="secondary"
                 loading={isVerifyingGoogle}
-                loadingTitle="Verifica in corso..."
+                loadingTitle={t('deleteAccount.verifyingGoogle')}
                 disabled={isSubmitting || isVerifyingGoogle}
                 onPress={handleVerifyWithGoogle}
                 fullWidth
@@ -444,7 +441,7 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
               <Square size={20} color={colors.muted} strokeWidth={2} />
             )}
             <Text style={styles.checkboxLabel}>
-              Confermo di voler eliminare definitivamente il mio account e tutti i dati associati.
+              {t('deleteAccount.finalConfirmCheckbox')}
             </Text>
           </Pressable>
         )}
@@ -457,10 +454,10 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
         )}
 
         <ActionButton
-          title="Elimina account definitivamente"
+          title={t('deleteAccount.submitCta')}
           variant="danger"
           loading={isSubmitting}
-          loadingTitle="Eliminazione in corso..."
+          loadingTitle={t('deleteAccount.submitting')}
           disabled={isSubmitDisabled}
           icon={<Trash2 size={16} color={colors.white} strokeWidth={2.2} />}
           onPress={handleRequestDeletionPress}
@@ -469,7 +466,7 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
         />
 
         <ActionButton
-          title="Annulla"
+          title={t('common.cancel')}
           variant="secondary"
           disabled={isSubmitting}
           onPress={() => navigation.goBack()}
@@ -481,10 +478,10 @@ export const DeleteAccountScreen: React.FC<Props> = ({ navigation }) => {
       {/* Dialog di conferma finale */}
       <AppDialog
         visible={isFinalConfirmDialogVisible}
-        title="Conferma eliminazione account"
-        message="Stai per eliminare definitivamente il tuo account MyGarage e tutti i veicoli, manutenzioni, costi e allegati. L'operazione non può essere annullata."
-        confirmLabel="Elimina definitivamente"
-        cancelLabel="Annulla"
+        title={t('deleteAccount.finalDialogTitle')}
+        message={t('deleteAccount.finalDialogMessage')}
+        confirmLabel={t('deleteAccount.finalDialogConfirm')}
+        cancelLabel={t('common.cancel')}
         tone="danger"
         onDismiss={() => {
           if (!isSubmittingRef.current) {

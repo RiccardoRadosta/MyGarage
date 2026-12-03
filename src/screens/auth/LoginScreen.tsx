@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { Eye, EyeOff, Lock, Mail } from 'lucide-react-native';
 import { TextInput } from 'react-native-paper';
 import { ScreenShell } from '../../components/common/ScreenShell';
@@ -14,10 +15,12 @@ import { useAppColors } from '../../theme/ThemeContext';
 import { ApiError, apiClient } from '../../services/api/ApiClient';
 import { GoogleSignInButton } from '../../components/auth/GoogleSignInButton';
 import { signInWithGoogle } from '../../services/googleAuth';
+import { getTranslatedErrorMessage } from '../../i18n';
 
 type Props = NativeStackScreenProps<any>;
 
 export const LoginScreen: React.FC<Props> = ({ navigation }) => {
+  const { t } = useTranslation();
   const { login, loginWithGoogle, isAuthenticated, sessionOrigin } = useApp();
   const colors = useAppColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -91,11 +94,13 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
   const handleLogin = async () => {
     if (isAnyBusy) return;
     const nextErrors: typeof errors = {};
-    if (!email.trim()) nextErrors.email = 'Inserisci la tua email.';
-    if (!password.trim()) nextErrors.password = 'Inserisci la password.';
+    if (!email.trim()) nextErrors.email = t('auth.login.errors.emailRequired');
+    if (!password.trim()) nextErrors.password = t('auth.login.errors.passwordRequired');
     const minimumPasswordLength = apiClient.isConfigured ? 8 : 6;
     if (password && password.length < minimumPasswordLength) {
-      nextErrors.password = `La password deve avere almeno ${minimumPasswordLength} caratteri.`;
+      nextErrors.password = t('auth.login.errors.passwordMinLength', {
+        count: minimumPasswordLength,
+      });
     }
 
     setErrors(nextErrors);
@@ -105,10 +110,16 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
     try {
       const ok = await login(email, password);
       if (!ok) {
-        setDialog({ title: 'Accesso non riuscito', message: 'Controlla email e password e riprova.' });
+        setDialog({
+          title: t('auth.login.errors.failedTitle'),
+          message: t('auth.login.errors.invalidCredentials'),
+        });
       }
     } catch (error) {
-      setDialog({ title: 'Accesso non riuscito', message: error instanceof Error ? error.message : 'Riprova tra poco.' });
+      setDialog({
+        title: t('auth.login.errors.failedTitle'),
+        message: getTranslatedErrorMessage(error),
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -127,7 +138,10 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
         pendingToken = result.idToken;
         const ok = await loginWithGoogle(result.idToken);
         if (!ok) {
-          setDialog({ title: 'Accesso non riuscito', message: 'Impossibile completare l\'accesso con Google. Riprova.' });
+          setDialog({
+            title: t('auth.login.errors.failedTitle'),
+            message: t('auth.login.errors.googleIncomplete'),
+          });
         }
       }
     } catch (error) {
@@ -142,22 +156,22 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
         }
         if (error.status === 409) {
           setDialog({
-            title: 'Account già registrato',
-            message: 'Esiste già un account registrato con questa email. Accedi utilizzando email e password oppure riprova con un altro account Google.',
+            title: t('auth.login.errors.googleConflictTitle'),
+            message: t('auth.login.errors.googleConflictMessage'),
           });
           return;
         }
         if (error.status === 401) {
           setDialog({
-            title: 'Accesso non riuscito',
-            message: 'Token Google non valido, scaduto o audience non riconosciuta.',
+            title: t('auth.login.errors.failedTitle'),
+            message: t('auth.login.errors.googleTokenInvalid'),
           });
           return;
         }
       }
       setDialog({
-        title: 'Accesso con Google non riuscito',
-        message: error instanceof Error ? error.message : 'Si è verificato un errore durante l\'accesso con Google.',
+        title: t('auth.login.errors.googleFailedTitle'),
+        message: getTranslatedErrorMessage(error, 'auth.login.errors.googleGeneric'),
       });
     } finally {
       setIsGoogleSubmitting(false);
@@ -166,11 +180,11 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
 
   return (
     <ScreenShell>
-      <ScreenContextHeader label="ACCESSO" onBack={handleBack} />
+      <ScreenContextHeader label={t('auth.login.contextLabel')} onBack={handleBack} />
 
       <View style={styles.headerBlock}>
-        <Text style={styles.title}>Accedi</Text>
-        <Text style={styles.subtitle}>Inserisci le credenziali del tuo account per continuare.</Text>
+        <Text style={styles.title}>{t('auth.login.title')}</Text>
+        <Text style={styles.subtitle}>{t('auth.login.subtitle')}</Text>
       </View>
 
       <View style={styles.formCard}>
@@ -182,13 +196,13 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
 
         <View style={styles.dividerRow}>
           <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>oppure</Text>
+          <Text style={styles.dividerText}>{t('common.or')}</Text>
           <View style={styles.dividerLine} />
         </View>
 
         <View style={styles.inputWrapper}>
           <TextInput
-            label="Email"
+            label={t('auth.login.emailLabel')}
             mode="outlined"
             value={email}
             onChangeText={(val) => {
@@ -209,7 +223,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
 
         <View style={styles.inputWrapper}>
           <TextInput
-            label="Password"
+            label={t('auth.login.passwordLabel')}
             mode="outlined"
             value={password}
             onChangeText={(val) => {
@@ -224,7 +238,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
             left={<TextInput.Icon icon={() => <Lock size={18} color={colors.primary} strokeWidth={2} />} />}
             right={(
               <TextInput.Icon
-                accessibilityLabel={showPassword ? 'Nascondi password' : 'Mostra password'}
+                accessibilityLabel={showPassword ? t('common.hidePassword') : t('common.showPassword')}
                 onPress={() => setShowPassword((visible) => !visible)}
                 icon={({ color, size }) => (
                   showPassword ? <EyeOff size={size} color={color} /> : <Eye size={size} color={color} />
@@ -241,13 +255,13 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
           style={styles.forgotPasswordPressable}
           disabled={isAnyBusy}
         >
-          <Text style={styles.forgotPasswordText}>Password dimenticata?</Text>
+          <Text style={styles.forgotPasswordText}>{t('auth.login.forgotPassword')}</Text>
         </Pressable>
 
         <ActionButton
-          title="Accedi"
+          title={t('auth.login.submit')}
           loading={isEmailBusy}
-          loadingTitle="Accesso in corso..."
+          loadingTitle={t('auth.login.submitting')}
           disabled={isAnyBusy}
           onPress={handleLogin}
           fullWidth
@@ -256,7 +270,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
       </View>
 
       <Text style={styles.footerText}>
-        Non hai un account?{' '}
+        {t('auth.login.noAccount')}{' '}
         <Text
           style={styles.link}
           onPress={() => {
@@ -265,7 +279,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
             }
           }}
         >
-          Registrati
+          {t('auth.login.registerLink')}
         </Text>
       </Text>
 

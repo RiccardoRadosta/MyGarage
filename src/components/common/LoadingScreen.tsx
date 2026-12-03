@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { useTranslation } from 'react-i18next';
 import { appColors, darkAppColors } from '../../theme/theme';
 import { useThemePreference } from '../../theme/ThemeContext';
 
@@ -17,6 +18,7 @@ type LoadingScreenProps = {
 };
 
 export const LoadingScreen: React.FC<LoadingScreenProps> = ({ isFontLoading = false }) => {
+  const { t } = useTranslation();
   let isDarkMode = false;
   try {
     const theme = useThemePreference();
@@ -39,7 +41,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({ isFontLoading = fa
             style={styles.logo}
             resizeMode="contain"
             accessibilityRole="image"
-            accessibilityLabel="MyGarage Logo"
+            accessibilityLabel={t('common.logoAlt')}
           />
         </View>
 
@@ -51,7 +53,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({ isFontLoading = fa
               !isFontLoading && styles.subtitleFont,
             ]}
           >
-            Il tuo garage, sempre con te
+            {t('loading.subtitle')}
           </Text>
         </View>
       </View>

@@ -1,20 +1,22 @@
 import { MaintenanceRecord } from '../types';
+import { getFormattingLocale } from '../i18n';
 
 export const formatCurrency = (value: number): string =>
-  new Intl.NumberFormat('it-IT', {
+  new Intl.NumberFormat(getFormattingLocale(), {
     style: 'currency',
     currency: 'EUR',
     maximumFractionDigits: 2,
   }).format(value);
 
 export const formatDate = (value: string): string =>
-  new Intl.DateTimeFormat('it-IT', {
+  new Intl.DateTimeFormat(getFormattingLocale(), {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
   }).format(new Date(value));
 
-export const formatMileage = (value: number): string => `${value.toLocaleString('it-IT')} km`;
+export const formatMileage = (value: number): string =>
+  `${value.toLocaleString(getFormattingLocale())} km`;
 
 export const getRecentMaintenanceRecords = (records: MaintenanceRecord[]) =>
   [...records].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());

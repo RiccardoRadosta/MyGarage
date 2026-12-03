@@ -10,10 +10,13 @@ import { useApp } from '../../store/AppContext';
 import { AppColors, appRadius, appShadows, appSpacing, appTypography } from '../../theme/theme';
 import { useAppColors } from '../../theme/ThemeContext';
 import { formatMileage } from '../../utils/maintenance';
+import { useTranslation } from 'react-i18next';
+import { getTranslatedErrorMessage } from '../../i18n';
 
 type Props = NativeStackScreenProps<any>;
 
 export const PrimaryVehicleSelectionScreen: React.FC<Props> = ({ navigation }) => {
+  const { t } = useTranslation();
   const { vehicles, setPrimaryVehicle, isSettingPrimary, primaryVehicleId } = useApp();
   const colors = useAppColors();
   const styles = createStyles(colors);
@@ -44,9 +47,7 @@ export const PrimaryVehicleSelectionScreen: React.FC<Props> = ({ navigation }) =
       });
     } catch (err: any) {
       setIsConfirmOpen(false);
-      setErrorMessage(
-        err?.message || 'Impossibile confermare la selezione del veicolo principale. Riprova tra poco.',
-      );
+      setErrorMessage(getTranslatedErrorMessage(err, 'primaryVehicle.errorFallback'));
     } finally {
       setIsSubmitting(false);
     }
@@ -58,16 +59,11 @@ export const PrimaryVehicleSelectionScreen: React.FC<Props> = ({ navigation }) =
       <View style={styles.headerBlock}>
         <View style={styles.eyebrowRow}>
           <ShieldAlert size={14} color={colors.warning} strokeWidth={2.4} />
-          <Text style={styles.eyebrow}>PIANO FREE · SCELTA OBBLIGATORIA</Text>
+          <Text style={styles.eyebrow}>{t('primaryVehicle.eyebrow')}</Text>
         </View>
-        <Text style={styles.title}>Scegli il veicolo principale</Text>
-        <Text style={styles.subtitle}>
-          Il tuo piano Free consente di gestire interventi, modifiche e contachilometri per un solo veicolo.
-          Seleziona quale veicolo mantenere attivo.
-        </Text>
-        <Text style={styles.noteText}>
-          Tutti gli altri veicoli rimarranno memorizzati e consultabili nel tuo garage in qualsiasi momento.
-        </Text>
+        <Text style={styles.title}>{t('primaryVehicle.title')}</Text>
+        <Text style={styles.subtitle}>{t('primaryVehicle.subtitle')}</Text>
+        <Text style={styles.noteText}>{t('primaryVehicle.note')}</Text>
       </View>
 
       {/* Lista di selezione veicoli */}
@@ -79,7 +75,11 @@ export const PrimaryVehicleSelectionScreen: React.FC<Props> = ({ navigation }) =
               key={item.id}
               accessibilityRole="radio"
               accessibilityState={{ selected: isSelected }}
-              accessibilityLabel={`${item.brand} ${item.model}, targa ${item.plate}`}
+              accessibilityLabel={t('primaryVehicle.cardAccessibility', {
+                brand: item.brand,
+                model: item.model,
+                plate: item.plate,
+              })}
               onPress={() => handleSelect(item.id)}
               disabled={isSubmitting || isSettingPrimary}
               style={({ pressed }) => [
@@ -101,7 +101,11 @@ export const PrimaryVehicleSelectionScreen: React.FC<Props> = ({ navigation }) =
                   {item.brand} {item.model}
                 </Text>
                 <View style={styles.metaRow}>
-                  <Text style={styles.metaText}>{item.year ? `Anno ${item.year}` : 'Veicolo'}</Text>
+                  <Text style={styles.metaText}>
+                    {item.year
+                      ? t('primaryVehicle.yearPrefix', { year: item.year })
+                      : t('primaryVehicle.vehicleFallback')}
+                  </Text>
                   <View style={styles.mileageSnippet}>
                     <Gauge size={13} color={colors.primary} strokeWidth={2} />
                     <Text style={styles.mileageText}>{formatMileage(item.mileage)}</Text>
@@ -125,16 +129,16 @@ export const PrimaryVehicleSelectionScreen: React.FC<Props> = ({ navigation }) =
       {/* Pulsanti di azione */}
       <View style={styles.actionBlock}>
         <ActionButton
-          title="Conferma veicolo principale"
+          title={t('primaryVehicle.confirmCta')}
           onPress={() => setIsConfirmOpen(true)}
           disabled={!selectedId || isSubmitting || isSettingPrimary}
           loading={isSubmitting || isSettingPrimary}
-          loadingTitle="Salvataggio in corso..."
+          loadingTitle={t('primaryVehicle.confirming')}
           style={styles.confirmButton}
         />
 
         <ActionButton
-          title="Consulta garage (sola lettura)"
+          title={t('primaryVehicle.browseReadOnlyCta')}
           variant="secondary"
           onPress={() => navigation.navigate('MainTabs')}
           disabled={isSubmitting || isSettingPrimary}
@@ -144,14 +148,18 @@ export const PrimaryVehicleSelectionScreen: React.FC<Props> = ({ navigation }) =
       {/* Dialogo di conferma esplicita */}
       <AppDialog
         visible={isConfirmOpen}
-        title="Conferma veicolo principale"
+        title={t('primaryVehicle.confirmDialogTitle')}
         message={
           selectedVehicle
-            ? `Confermi di voler impostare "${selectedVehicle.brand} ${selectedVehicle.model}" (${selectedVehicle.plate}) come veicolo principale?\n\nSul piano Free potrai registrare e modificare interventi esclusivamente per questo veicolo.`
-            : 'Confermi la selezione del veicolo principale?'
+            ? t('primaryVehicle.confirmDialogMessage', {
+                brand: selectedVehicle.brand,
+                model: selectedVehicle.model,
+                plate: selectedVehicle.plate,
+              })
+            : t('primaryVehicle.confirmDialogMessageFallback')
         }
-        confirmLabel="Conferma e attiva"
-        cancelLabel="Annulla"
+        confirmLabel={t('primaryVehicle.confirmDialogConfirm')}
+        cancelLabel={t('primaryVehicle.confirmDialogCancel')}
         tone="info"
         onConfirm={() => void handleConfirmSelection()}
         onDismiss={() => {
@@ -162,10 +170,10 @@ export const PrimaryVehicleSelectionScreen: React.FC<Props> = ({ navigation }) =
       {/* Dialogo di errore */}
       <AppDialog
         visible={errorMessage !== null}
-        title="Operazione non riuscita"
+        title={t('primaryVehicle.errorTitle')}
         message={errorMessage ?? ''}
         tone="danger"
-        confirmLabel="Ho capito"
+        confirmLabel={t('primaryVehicle.errorDismiss')}
         onDismiss={() => setErrorMessage(null)}
       />
     </ScreenShell>

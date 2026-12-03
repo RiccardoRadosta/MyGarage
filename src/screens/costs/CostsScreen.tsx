@@ -9,6 +9,8 @@ import { VehicleIconView } from '../../components/vehicle/VehicleIconView';
 import { AppColors, appRadius, appShadows, appSpacing, appTypography } from '../../theme/theme';
 import { useAppColors } from '../../theme/ThemeContext';
 import { formatCurrency, formatDate, formatMileage, getVehicleRecords, getVehicleTotalCost } from '../../utils/maintenance';
+import { useTranslation } from 'react-i18next';
+import { translateMaintenanceType } from '../../i18n';
 
 type Props = NativeStackScreenProps<any>;
 
@@ -19,6 +21,7 @@ const formatPercentage = (pct: number): string => {
 };
 
 export const CostsScreen: React.FC<Props> = ({ navigation }) => {
+  const { t } = useTranslation();
   const { vehicles, maintenanceRecords, costSummary } = useApp();
   const colors = useAppColors();
   const styles = createStyles(colors);
@@ -109,23 +112,21 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
         {/* Pulsante Ritorno a Panoramica */}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Torna a tutti i veicoli"
+          accessibilityLabel={t('costs.vehicleView.backAccessibility')}
           onPress={() => setSelectedVehicleId(null)}
           style={({ pressed }) => [styles.backRow, pressed && styles.backRowPressed]}
         >
           <ArrowLeft size={16} color={colors.primary} strokeWidth={2.4} />
-          <Text style={styles.backText}>Tutti i veicoli</Text>
+          <Text style={styles.backText}>{t('costs.vehicleView.backLabel')}</Text>
         </Pressable>
 
         {/* Intestazione Veicolo */}
         <View style={styles.headerBlock}>
-          <Text style={styles.eyebrow}>DETTAGLIO COSTI VEICOLO</Text>
+          <Text style={styles.eyebrow}>{t('costs.vehicleView.eyebrow')}</Text>
           <Text style={styles.title} numberOfLines={1}>
             {selectedVehicle.brand} {selectedVehicle.model}
           </Text>
-          <Text style={styles.subtitle}>
-            Analisi delle spese e ripartizione per categoria di questo mezzo.
-          </Text>
+          <Text style={styles.subtitle}>{t('costs.vehicleView.subtitle')}</Text>
         </View>
 
         {/* Hero Card Veicolo Selezionato */}
@@ -136,7 +137,7 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
             </View>
             <View style={styles.heroLabelBlock}>
               <View style={styles.heroVehicleHeader}>
-                <Text style={styles.heroLabel}>SPESA TOTALE VEICOLO</Text>
+                <Text style={styles.heroLabel}>{t('costs.vehicleView.heroLabel')}</Text>
                 <View style={styles.heroPlateBadge}>
                   <Text style={styles.heroPlateText}>{selectedVehicle.plate}</Text>
                 </View>
@@ -151,7 +152,7 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
           <View style={styles.heroStatsRow}>
             <View style={styles.heroStatBlock}>
               <Text style={styles.heroStatLabel} numberOfLines={1}>
-                ANNO {currentYear}
+                {t('costs.vehicleView.statYear', { year: currentYear })}
               </Text>
               <Text style={styles.heroStatValue} numberOfLines={1} adjustsFontSizeToFit>
                 {formatCurrency(selectedVehicleYearSpent)}
@@ -162,7 +163,7 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
 
             <View style={styles.heroStatBlock}>
               <Text style={styles.heroStatLabel} numberOfLines={1}>
-                INTERVENTI
+                {t('costs.vehicleView.statServices')}
               </Text>
               <Text style={styles.heroStatValue} numberOfLines={1}>
                 {selectedVehicleRecords.length}
@@ -173,7 +174,7 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
 
             <View style={styles.heroStatBlock}>
               <Text style={styles.heroStatLabel} numberOfLines={1} adjustsFontSizeToFit>
-                CHILOMETRAGGIO
+                {t('costs.vehicleView.statMileage')}
               </Text>
               <Text style={styles.heroStatValue} numberOfLines={1} adjustsFontSizeToFit>
                 {formatMileage(selectedVehicle.mileage)}
@@ -185,10 +186,10 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
         {/* Categorie di spesa del veicolo */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Categorie di spesa</Text>
+            <Text style={styles.sectionTitle}>{t('costs.vehicleView.categoriesTitle')}</Text>
             <View style={styles.countBadge}>
               <Text style={styles.countBadgeText}>
-                {selectedVehicleTypes.length} {selectedVehicleTypes.length === 1 ? 'categoria' : 'categorie'}
+                {t('costs.vehicleView.categoriesCount', { count: selectedVehicleTypes.length })}
               </Text>
             </View>
           </View>
@@ -196,7 +197,7 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
           {selectedVehicleTypes.length === 0 ? (
             <View style={styles.emptySection}>
               <Wrench size={20} color={colors.muted} strokeWidth={1.8} />
-              <Text style={styles.emptySectionText}>Nessuna spesa registrata per questo veicolo.</Text>
+              <Text style={styles.emptySectionText}>{t('costs.vehicleView.emptyCategories')}</Text>
             </View>
           ) : (
             selectedVehicleTypes.map((item, index) => {
@@ -204,13 +205,19 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
               return (
                 <View key={item.type} style={[styles.typeRow, isLast && styles.rowLast]}>
                   <View style={styles.typeTopRow}>
-                    <Text style={styles.typeTitle} numberOfLines={1}>{item.type}</Text>
+                    <Text style={styles.typeTitle} numberOfLines={1}>
+                      {translateMaintenanceType(item.type)}
+                    </Text>
                     <Text style={styles.typeAmount}>{formatCurrency(item.total)}</Text>
                   </View>
 
                   <View style={styles.typeSubRow}>
                     <Text style={styles.typePercentage}>
-                      {formatPercentage(item.percentage)} della spesa veicolo · {item.count} {item.count === 1 ? 'intervento' : 'interventi'}
+                      {t('costs.vehicleView.categoryShare', {
+                        pct: formatPercentage(item.percentage),
+                        count: item.count,
+                        servicesWord: t('costs.overview.serviceWord', { count: item.count }),
+                      })}
                     </Text>
                   </View>
 
@@ -226,12 +233,10 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
         {/* Elenco completo manutenzioni del veicolo */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>
-              Tutte le manutenzioni del veicolo
-            </Text>
+            <Text style={styles.sectionTitle}>{t('costs.vehicleView.allServicesTitle')}</Text>
             <View style={styles.countBadge}>
               <Text style={styles.countBadgeText}>
-                {selectedVehicleRecords.length} {selectedVehicleRecords.length === 1 ? 'registrazione' : 'registrazioni'}
+                {t('costs.vehicleView.recordsCount', { count: selectedVehicleRecords.length })}
               </Text>
             </View>
           </View>
@@ -239,7 +244,7 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
           {selectedVehicleRecords.length === 0 ? (
             <View style={styles.emptySection}>
               <Wallet size={20} color={colors.muted} strokeWidth={1.8} />
-              <Text style={styles.emptySectionText}>Non ci sono manutenzioni registrate per questo mezzo.</Text>
+              <Text style={styles.emptySectionText}>{t('costs.vehicleView.emptyServices')}</Text>
             </View>
           ) : (
             selectedVehicleRecords.map((record, index) => {
@@ -247,7 +252,9 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
               return (
                 <View key={record.id} style={[styles.recentCostRow, isLast && styles.rowLast]}>
                   <View style={styles.recentCostLeft}>
-                    <Text style={styles.recentCostType} numberOfLines={1}>{record.type}</Text>
+                    <Text style={styles.recentCostType} numberOfLines={1}>
+                      {translateMaintenanceType(record.type)}
+                    </Text>
                     <Text style={styles.recentCostMeta}>
                       {formatDate(record.date)} · {formatMileage(record.mileage)}
                     </Text>
@@ -269,11 +276,9 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
     <ScreenShell>
       {/* Intestazione */}
       <View style={styles.headerBlock}>
-        <Text style={styles.eyebrow}>IL MIO GARAGE</Text>
-        <Text style={styles.title}>Costi</Text>
-        <Text style={styles.subtitle}>
-          Panoramica delle spese complessive e riepilogo per singolo veicolo.
-        </Text>
+        <Text style={styles.eyebrow}>{t('costs.eyebrow')}</Text>
+        <Text style={styles.title}>{t('costs.title')}</Text>
+        <Text style={styles.subtitle}>{t('costs.subtitleOverview')}</Text>
       </View>
 
       {/* Hero Card Spesa Complessiva Storica */}
@@ -283,7 +288,7 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
             <ReceiptText size={20} color={colors.accent} strokeWidth={2} />
           </View>
           <View style={styles.heroLabelBlock}>
-            <Text style={styles.heroLabel}>SPESA TOTALE REGISTRATA</Text>
+            <Text style={styles.heroLabel}>{t('costs.overview.heroLabel')}</Text>
             <Text style={styles.heroValue}>{formatCurrency(totalSpent)}</Text>
           </View>
         </View>
@@ -293,7 +298,7 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
         <View style={styles.heroStatsRow}>
           <View style={styles.heroStatBlock}>
             <Text style={styles.heroStatLabel} numberOfLines={1}>
-              ANNO {currentYear}
+              {t('costs.overview.statYear', { year: currentYear })}
             </Text>
             <Text style={styles.heroStatValue} numberOfLines={1} adjustsFontSizeToFit>
               {formatCurrency(annualSpent)}
@@ -302,7 +307,7 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
           <View style={styles.heroStatDivider} />
           <View style={styles.heroStatBlock}>
             <Text style={styles.heroStatLabel} numberOfLines={1}>
-              INTERVENTI
+              {t('costs.overview.statServices')}
             </Text>
             <Text style={styles.heroStatValue} numberOfLines={1}>
               {maintenanceRecords.length}
@@ -311,7 +316,7 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
           <View style={styles.heroStatDivider} />
           <View style={styles.heroStatBlock}>
             <Text style={styles.heroStatLabel} numberOfLines={1}>
-              VEICOLI
+              {t('costs.overview.statVehicles')}
             </Text>
             <Text style={styles.heroStatValue} numberOfLines={1}>
               {vehicles.length}
@@ -324,12 +329,12 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
       <View style={styles.sectionCard}>
         <View style={styles.sectionHeaderBetween}>
           <View style={styles.sectionTitleBlock}>
-            <Text style={styles.sectionTitle}>Spesa per veicolo</Text>
-            <Text style={styles.sectionSubtitleHint}>Tocca un veicolo per aprire il dettaglio spese e categorie</Text>
+            <Text style={styles.sectionTitle}>{t('costs.overview.sectionVehicleTitle')}</Text>
+            <Text style={styles.sectionSubtitleHint}>{t('costs.overview.sectionVehicleHint')}</Text>
           </View>
           <View style={styles.countBadge}>
             <Text style={styles.countBadgeText}>
-              {vehicles.length} {vehicles.length === 1 ? 'veicolo' : 'veicoli'}
+              {t('costs.overview.vehiclesCount', { count: vehicles.length })}
             </Text>
           </View>
         </View>
@@ -337,7 +342,7 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
         {vehicles.length === 0 ? (
           <View style={styles.emptySection}>
             <Wrench size={20} color={colors.muted} strokeWidth={1.8} />
-            <Text style={styles.emptySectionText}>Nessun veicolo presente nel garage.</Text>
+            <Text style={styles.emptySectionText}>{t('costs.overview.emptyVehicles')}</Text>
           </View>
         ) : (
           vehicleCosts.map((item, index) => {
@@ -346,7 +351,11 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
               <Pressable
                 key={item.vehicle.id}
                 accessibilityRole="button"
-                accessibilityLabel={`Dettaglio spese per ${item.vehicle.brand} ${item.vehicle.model}, totale ${formatCurrency(item.total)}`}
+                accessibilityLabel={t('costs.overview.vehicleAccessibility', {
+                  brand: item.vehicle.brand,
+                  model: item.vehicle.model,
+                  total: formatCurrency(item.total),
+                })}
                 onPress={() => setSelectedVehicleId(item.vehicle.id)}
                 style={({ pressed }) => [
                   styles.vehicleCostRow,
@@ -371,7 +380,11 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
                       <Text style={styles.plateTagText}>{item.vehicle.plate}</Text>
                     </View>
                     <Text style={styles.vehiclePercentText}>
-                      {formatPercentage(item.percentage)} del totale · {item.count} {item.count === 1 ? 'intervento' : 'interventi'}
+                      {t('costs.overview.shareOfTotal', {
+                        pct: formatPercentage(item.percentage),
+                        count: item.count,
+                        servicesWord: t('costs.overview.serviceWord', { count: item.count }),
+                      })}
                     </Text>
                   </View>
 
@@ -391,12 +404,12 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
       <View style={styles.sectionCard}>
         <View style={styles.sectionHeaderBetween}>
           <View style={styles.sectionTitleBlock}>
-            <Text style={styles.sectionTitle}>Ultime spese registrate</Text>
-            <Text style={styles.sectionSubtitleHint}>I 5 interventi più recenti tra tutti i veicoli</Text>
+            <Text style={styles.sectionTitle}>{t('costs.overview.recentTitle')}</Text>
+            <Text style={styles.sectionSubtitleHint}>{t('costs.overview.recentHint')}</Text>
           </View>
           <View style={styles.countBadge}>
             <Text style={styles.countBadgeText}>
-              {Math.min(5, maintenanceRecords.length)} registrati
+              {t('costs.overview.recentBadge', { count: Math.min(5, maintenanceRecords.length) })}
             </Text>
           </View>
         </View>
@@ -404,7 +417,7 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
         {maintenanceRecords.length === 0 ? (
           <View style={styles.emptySection}>
             <Wallet size={20} color={colors.muted} strokeWidth={1.8} />
-            <Text style={styles.emptySectionText}>Non hai ancora registrato interventi.</Text>
+            <Text style={styles.emptySectionText}>{t('costs.overview.emptyRecords')}</Text>
           </View>
         ) : (
           maintenanceRecords.slice(0, 5).map((record, index) => {
@@ -414,9 +427,14 @@ export const CostsScreen: React.FC<Props> = ({ navigation }) => {
             return (
               <View key={record.id} style={[styles.recentCostRow, isLast && styles.rowLast]}>
                 <View style={styles.recentCostLeft}>
-                  <Text style={styles.recentCostType} numberOfLines={1}>{record.type}</Text>
+                  <Text style={styles.recentCostType} numberOfLines={1}>
+                    {translateMaintenanceType(record.type)}
+                  </Text>
                   <Text style={styles.recentCostMeta} numberOfLines={1}>
-                    {vehicle ? `${vehicle.brand} ${vehicle.model} (${vehicle.plate})` : 'Veicolo'} · {formatDate(record.date)}
+                    {vehicle
+                      ? `${vehicle.brand} ${vehicle.model} (${vehicle.plate})`
+                      : t('costs.overview.vehicleFallback')}{' '}
+                    · {formatDate(record.date)}
                   </Text>
                 </View>
                 <Text style={styles.recentCostAmount}>{formatCurrency(record.cost)}</Text>

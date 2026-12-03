@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { ChevronRight, Gauge, Star, Wrench } from 'lucide-react-native';
 import { AppColors, appRadius, appShadows, appSpacing } from '../../theme/theme';
 import { useAppColors } from '../../theme/ThemeContext';
@@ -16,6 +17,7 @@ type VehicleCardProps = {
 };
 
 export const VehicleCard: React.FC<VehicleCardProps> = ({ vehicle, onPress, records, onSetPrimary }) => {
+  const { t } = useTranslation();
   const colors = useAppColors();
   const styles = createStyles(colors);
   const { setPrimaryVehicle, isSettingPrimary } = useApp();
@@ -41,7 +43,12 @@ export const VehicleCard: React.FC<VehicleCardProps> = ({ vehicle, onPress, reco
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${vehicle.brand} ${vehicle.model}, targa ${vehicle.plate}, chilometraggio ${formatMileage(vehicle.mileage)}${vehicle.isPrimary ? ', veicolo principale' : ''}`}
+      accessibilityLabel={`${t('vehicleCard.accessibilitySummary', {
+        brand: vehicle.brand,
+        model: vehicle.model,
+        plate: vehicle.plate,
+        mileage: formatMileage(vehicle.mileage),
+      })}${vehicle.isPrimary ? t('vehicleCard.accessibilityPrimarySuffix') : ''}`}
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
@@ -50,8 +57,8 @@ export const VehicleCard: React.FC<VehicleCardProps> = ({ vehicle, onPress, reco
           accessibilityRole="button"
           accessibilityLabel={
             vehicle.isPrimary
-              ? `${vehicle.brand} ${vehicle.model} è il tuo veicolo principale`
-              : `Imposta ${vehicle.brand} ${vehicle.model} come veicolo principale`
+              ? t('vehicleCard.primaryBadgeCurrent', { brand: vehicle.brand, model: vehicle.model })
+              : t('vehicleCard.primaryBadgeSet', { brand: vehicle.brand, model: vehicle.model })
           }
           onPress={handlePrimaryPress}
           hitSlop={6}
@@ -80,8 +87,10 @@ export const VehicleCard: React.FC<VehicleCardProps> = ({ vehicle, onPress, reco
             {vehicle.brand} {vehicle.model}
           </Text>
           <Text style={styles.metaText} numberOfLines={1}>
-            {vehicle.year ? `Anno ${vehicle.year}` : 'Veicolo'}
-            {lastMaintenance ? ` · Ultimo: ${formatDate(lastMaintenance.date)}` : ' · Nessun intervento'}
+            {vehicle.year ? t('vehicleCard.yearLabel', { year: vehicle.year }) : t('vehicleCard.genericVehicle')}
+            {lastMaintenance
+              ? t('vehicleCard.lastMaintenance', { date: formatDate(lastMaintenance.date) })
+              : t('vehicleCard.noMaintenanceDot')}
           </Text>
         </View>
 
@@ -101,7 +110,7 @@ export const VehicleCard: React.FC<VehicleCardProps> = ({ vehicle, onPress, reco
         <View style={styles.maintenanceBlock}>
           <Wrench size={13} color={colors.muted} strokeWidth={1.8} />
           <Text style={styles.maintenanceText} numberOfLines={1}>
-            {lastMaintenance ? lastMaintenance.type : 'Nessun intervento'}
+            {lastMaintenance ? lastMaintenance.type : t('vehicleCard.noMaintenance')}
           </Text>
         </View>
 

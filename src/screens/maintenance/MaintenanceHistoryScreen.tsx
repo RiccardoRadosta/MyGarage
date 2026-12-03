@@ -11,10 +11,12 @@ import { useApp } from '../../store/AppContext';
 import { AppColors, appRadius, appShadows, appSpacing, appTypography } from '../../theme/theme';
 import { useAppColors } from '../../theme/ThemeContext';
 import { formatCurrency } from '../../utils/maintenance';
+import { useTranslation } from 'react-i18next';
 
 type Props = NativeStackScreenProps<any>;
 
 export const MaintenanceHistoryScreen: React.FC<Props> = ({ navigation, route }) => {
+  const { t } = useTranslation();
   const { vehicleId } = route.params ?? {};
   const { vehicles, maintenanceRecords, canWriteMaintenanceForVehicle } = useApp();
   const colors = useAppColors();
@@ -31,7 +33,7 @@ export const MaintenanceHistoryScreen: React.FC<Props> = ({ navigation, route })
   return (
     <ScreenShell>
       {/* Intestazione di contesto */}
-      <ScreenContextHeader label="STORICO VEICOLO" onBack={() => navigation.goBack()} />
+      <ScreenContextHeader label={t('maintenanceHistory.headerLabel')} onBack={() => navigation.goBack()} />
 
       {/* Avviso Veicolo Secondario in sola consultazione */}
       {!isWritable ? (
@@ -39,9 +41,7 @@ export const MaintenanceHistoryScreen: React.FC<Props> = ({ navigation, route })
           <View style={styles.readOnlyNoticeIconWrap}>
             <Info size={16} color={colors.primary} />
           </View>
-          <Text style={styles.readOnlyNoticeText}>
-            Veicolo secondario (Piano Free) — Lo storico è in sola consultazione. Nuovi interventi possono essere registrati esclusivamente sul veicolo principale.
-          </Text>
+          <Text style={styles.readOnlyNoticeText}>{t('maintenanceHistory.readOnlyNotice')}</Text>
         </View>
       ) : null}
 
@@ -57,16 +57,20 @@ export const MaintenanceHistoryScreen: React.FC<Props> = ({ navigation, route })
                 {vehicle.brand} {vehicle.model}
               </Text>
               <Text style={styles.heroSubtitle}>
-                {vehicle.year ? `Anno ${vehicle.year}` : 'Veicolo registrato'}
+                {vehicle.year
+                  ? t('maintenanceHistory.yearPrefix', { year: vehicle.year })
+                  : t('maintenanceHistory.registeredFallback')}
               </Text>
             </View>
             <View style={styles.plateBadge}>
-              <Text style={styles.plateText}>{vehicle.plate || 'SENZA TARGA'}</Text>
+              <Text style={styles.plateText}>
+                {vehicle.plate || t('maintenanceHistory.noPlate')}
+              </Text>
             </View>
           </View>
         </View>
       ) : (
-        <Text style={styles.title}>Storico manutenzioni</Text>
+        <Text style={styles.title}>{t('maintenanceHistory.fallbackTitle')}</Text>
       )}
 
       {/* 2. Pannello Riepilogativo a due metriche bilanciate */}
@@ -77,11 +81,11 @@ export const MaintenanceHistoryScreen: React.FC<Props> = ({ navigation, route })
               <Wrench size={14} color={colors.primary} strokeWidth={2.2} />
             </View>
             <Text style={styles.summaryLabel} numberOfLines={1}>
-              Interventi registrati
+              {t('maintenanceHistory.recordedServicesLabel')}
             </Text>
           </View>
           <Text style={styles.summaryValue} numberOfLines={1} adjustsFontSizeToFit>
-            {records.length} {records.length === 1 ? 'intervento' : 'interventi'}
+            {t('maintenanceHistory.count', { count: records.length })}
           </Text>
         </View>
 
@@ -93,7 +97,7 @@ export const MaintenanceHistoryScreen: React.FC<Props> = ({ navigation, route })
               <CircleDollarSign size={14} color={colors.primary} strokeWidth={2.2} />
             </View>
             <Text style={styles.summaryLabel} numberOfLines={1}>
-              Spesa complessiva
+              {t('maintenanceHistory.totalSpentLabel')}
             </Text>
           </View>
           <Text
@@ -109,7 +113,7 @@ export const MaintenanceHistoryScreen: React.FC<Props> = ({ navigation, route })
       {/* 3. Pulsante Principale: Nuovo Intervento (solo se scrivibile) */}
       {records.length > 0 && isWritable ? (
         <ActionButton
-          title="Nuovo intervento"
+          title={t('maintenanceHistory.newServiceCta')}
           icon={<Plus size={18} color={colors.white} strokeWidth={2.4} />}
           onPress={() => navigation.navigate('MaintenanceForm', { vehicleId, mode: 'create' })}
           style={styles.mainActionButton}
@@ -119,14 +123,12 @@ export const MaintenanceHistoryScreen: React.FC<Props> = ({ navigation, route })
       {/* 4. Intestazione dell'Elenco */}
       <View style={styles.sectionHeader}>
         <View style={styles.sectionTitleRow}>
-          <Text style={styles.sectionTitle}>Elenco interventi</Text>
+          <Text style={styles.sectionTitle}>{t('maintenanceHistory.listTitle')}</Text>
           <View style={styles.counterBadge}>
             <Text style={styles.counterBadgeText}>{records.length}</Text>
           </View>
         </View>
-        <Text style={styles.sectionSubtitle}>
-          Tocca un intervento per visualizzare dettagli, note e allegati
-        </Text>
+        <Text style={styles.sectionSubtitle}>{t('maintenanceHistory.listSubtitle')}</Text>
       </View>
 
       {/* 5. Lista Manutenzioni o 6. Stato Vuoto */}
@@ -135,15 +137,15 @@ export const MaintenanceHistoryScreen: React.FC<Props> = ({ navigation, route })
           <View style={styles.emptyIconWrap}>
             <Wrench size={28} color={colors.primary} strokeWidth={1.8} />
           </View>
-          <Text style={styles.emptyTitle}>Nessun intervento registrato</Text>
+          <Text style={styles.emptyTitle}>{t('maintenanceHistory.emptyTitle')}</Text>
           <Text style={styles.emptySubtitle}>
             {isWritable
-              ? 'Non sono ancora presenti interventi per questo veicolo. Registra il primo tagliando o spesa per iniziare a monitorare lo storico.'
-              : 'Nessun intervento registrato per questo veicolo secondario.'}
+              ? t('maintenanceHistory.emptyWritable')
+              : t('maintenanceHistory.emptyReadOnly')}
           </Text>
           {isWritable ? (
             <ActionButton
-              title="Aggiungi il primo intervento"
+              title={t('maintenanceHistory.emptyAddFirstCta')}
               size="compact"
               icon={<Plus size={15} color={colors.white} strokeWidth={2.4} />}
               onPress={() => navigation.navigate('MaintenanceForm', { vehicleId, mode: 'create' })}

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { CircleAlert, Sparkles, Trash2, X } from 'lucide-react-native';
 import { ActionButton } from './ActionButton';
 import { AppColors, appRadius, appSpacing } from '../../theme/theme';
@@ -28,7 +29,7 @@ export const AppDialog: React.FC<AppDialogProps> = ({
   visible,
   title,
   message,
-  confirmLabel = 'Chiudi',
+  confirmLabel,
   cancelLabel,
   tone = 'error',
   onDismiss,
@@ -38,8 +39,10 @@ export const AppDialog: React.FC<AppDialogProps> = ({
   onSecondary,
   showCloseButton = true,
 }) => {
+  const { t } = useTranslation();
   const colors = useAppColors();
   const styles = createStyles(colors);
+  const resolvedConfirmLabel = confirmLabel ?? t('common.close');
   const Icon = tone === 'danger' ? Trash2 : tone === 'info' || tone === 'success' ? Sparkles : CircleAlert;
 
   const handleConfirm = () => {
@@ -63,7 +66,7 @@ export const AppDialog: React.FC<AppDialogProps> = ({
       <View style={styles.backdrop}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Chiudi finestra"
+          accessibilityLabel={t('common.closeWindow')}
           onPress={handleCancel}
           style={StyleSheet.absoluteFill}
         />
@@ -71,7 +74,7 @@ export const AppDialog: React.FC<AppDialogProps> = ({
           {showCloseButton && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Chiudi finestra"
+              accessibilityLabel={t('common.closeWindow')}
               onPress={handleCancel}
               style={styles.closeButton}
               hitSlop={14}
@@ -89,7 +92,7 @@ export const AppDialog: React.FC<AppDialogProps> = ({
             {secondaryLabel && onSecondary ? (
               <View style={styles.verticalActions}>
                 <ActionButton
-                  title={confirmLabel}
+                  title={resolvedConfirmLabel}
                   variant={tone === 'danger' ? 'danger' : 'primary'}
                   onPress={handleConfirm}
                   style={styles.fullWidthAction}
@@ -115,13 +118,13 @@ export const AppDialog: React.FC<AppDialogProps> = ({
             ) : onConfirm ? (
               <>
                 <ActionButton
-                  title={cancelLabel ?? 'Annulla'}
+                  title={cancelLabel ?? t('common.cancel')}
                   variant="secondary"
                   onPress={handleCancel}
                   style={styles.actionButton}
                 />
                 <ActionButton
-                  title={confirmLabel}
+                  title={resolvedConfirmLabel}
                   variant={tone === 'danger' ? 'danger' : 'primary'}
                   onPress={handleConfirm}
                   style={styles.actionButton}
@@ -129,7 +132,7 @@ export const AppDialog: React.FC<AppDialogProps> = ({
               </>
             ) : (
               <ActionButton
-                title={confirmLabel}
+                title={resolvedConfirmLabel}
                 variant={tone === 'danger' ? 'danger' : 'primary'}
                 onPress={handleCancel}
                 style={styles.singleAction}

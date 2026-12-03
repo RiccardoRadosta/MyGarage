@@ -39,10 +39,13 @@ import {
   GeneratePdfResult,
 } from '../../services/pdf/pdfExportService';
 import { navigateToPremium } from '../../utils/navigationUtils';
+import { useTranslation } from 'react-i18next';
+import { getTranslatedErrorMessage, translateMaintenanceType } from '../../i18n';
 
 type Props = NativeStackScreenProps<any>;
 
 export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
+  const { t } = useTranslation();
   const { vehicleId } = route.params ?? {};
   const {
     vehicles,
@@ -88,8 +91,8 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
       }
       setDialog({
         tone: 'danger',
-        title: 'Operazione non riuscita',
-        message: err?.message || 'Impossibile impostare il veicolo come principale. Riprova tra poco.',
+        title: t('vehicleDetail.primaryErrorTitle'),
+        message: getTranslatedErrorMessage(err, 'vehicleDetail.primaryErrorFallback'),
       });
     } finally {
       setIsSettingPrimaryLocal(false);
@@ -99,7 +102,7 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
   if (!vehicle) {
     return (
       <ScreenShell>
-        <Text style={styles.title}>Veicolo non trovato</Text>
+        <Text style={styles.title}>{t('vehicleDetail.notFound')}</Text>
       </ScreenShell>
     );
   }
@@ -110,16 +113,22 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
   const showPdfReadyDialog = (result: GeneratePdfResult) => {
     const failuresNote =
       result.attachmentFailures.length > 0
-        ? `\n\nNota: i seguenti allegati non sono stati inclusi:\n` +
-          result.attachmentFailures.map((f) => `• ${f.type} (${formatDate(f.date)}): ${f.reason}`).join('\n')
+        ? t('vehicleDetail.export.failuresNoteHeader') +
+          result.attachmentFailures
+            .map((f) => `• ${translateMaintenanceType(f.type)} (${formatDate(f.date)}): ${f.reason}`)
+            .join('\n')
         : '';
 
     setDialog({
       tone: 'success',
-      title: 'Storico PDF pronto',
-      message: `Il documento "${result.fileName}" è pronto (${records.length} interventi inclusi).${failuresNote}\n\nPuoi salvarlo nella memoria del telefono oppure condividerlo subito tramite app.`,
-      confirmLabel: 'Salva sul dispositivo',
-      secondaryLabel: 'Condividi',
+      title: t('vehicleDetail.export.pdfReadyTitle'),
+      message: t('vehicleDetail.export.pdfReadyMessage', {
+        fileName: result.fileName,
+        count: records.length,
+        failuresNote,
+      }),
+      confirmLabel: t('vehicleDetail.export.saveToDevice'),
+      secondaryLabel: t('vehicleDetail.export.share'),
       cancelLabel: undefined,
       onConfirm: () => {
         void handleSaveToDevice(result);
@@ -136,10 +145,10 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
       if (saveRes.status === 'saved') {
         setDialog({
           tone: 'success',
-          title: 'File salvato sul dispositivo',
-          message: `✓ Il documento "${saveRes.fileName}" è stato salvato con successo nella cartella selezionata.\n\nVuoi condividerlo subito anche con un'altra app (es. WhatsApp, Email, Drive)?`,
-          confirmLabel: 'Condividi ora',
-          secondaryLabel: 'Fine',
+          title: t('vehicleDetail.export.savedTitle'),
+          message: t('vehicleDetail.export.savedMessage', { fileName: saveRes.fileName }),
+          confirmLabel: t('vehicleDetail.export.shareNow'),
+          secondaryLabel: t('vehicleDetail.export.done'),
           onConfirm: () => {
             void handleShareFile(pdfResult);
           },
@@ -152,10 +161,10 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
       } else if (saveRes.status === 'error') {
         setDialog({
           tone: 'danger',
-          title: 'Errore di salvataggio',
+          title: t('vehicleDetail.export.saveErrorTitle'),
           message: saveRes.message,
-          confirmLabel: 'Riprova',
-          secondaryLabel: 'Condividi invece',
+          confirmLabel: t('vehicleDetail.export.retry'),
+          secondaryLabel: t('vehicleDetail.export.shareInstead'),
           onConfirm: () => {
             void handleSaveToDevice(pdfResult);
           },
@@ -167,9 +176,9 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
     } catch (err) {
       setDialog({
         tone: 'danger',
-        title: 'Errore di salvataggio',
-        message: err instanceof Error ? err.message : 'Impossibile completare il salvataggio del file.',
-        confirmLabel: 'Chiudi',
+        title: t('vehicleDetail.export.saveErrorTitle'),
+        message: getTranslatedErrorMessage(err, 'vehicleDetail.export.saveErrorFallback'),
+        confirmLabel: t('vehicleDetail.export.close'),
       });
     }
   };
@@ -178,22 +187,26 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
     try {
       const success = await sharePdfAsync(
         pdfResult.filePath,
-        `Storico manutenzioni ${vehicle.brand} ${vehicle.model} (${vehicle.plate || ''})`
+        t('vehicleDetail.export.shareSubject', {
+          brand: vehicle.brand,
+          model: vehicle.model,
+          plate: vehicle.plate || '',
+        })
       );
       if (!success) {
         setDialog({
           tone: 'info',
-          title: 'Condivisione non disponibile',
-          message: 'La funzionalità di condivisione non è supportata su questo dispositivo.',
-          confirmLabel: 'Chiudi',
+          title: t('vehicleDetail.export.shareUnavailableTitle'),
+          message: t('vehicleDetail.export.shareUnavailableMessage'),
+          confirmLabel: t('vehicleDetail.export.close'),
         });
       } else {
         setDialog({
           tone: 'success',
-          title: 'Storico PDF',
-          message: `Documento "${pdfResult.fileName}".\n\nDesideri salvare anche una copia nella memoria del dispositivo?`,
-          confirmLabel: 'Salva sul dispositivo',
-          secondaryLabel: 'Fine',
+          title: t('vehicleDetail.export.shareSuccessTitle'),
+          message: t('vehicleDetail.export.shareSuccessMessage', { fileName: pdfResult.fileName }),
+          confirmLabel: t('vehicleDetail.export.saveToDevice'),
+          secondaryLabel: t('vehicleDetail.export.done'),
           onConfirm: () => {
             void handleSaveToDevice(pdfResult);
           },
@@ -205,9 +218,9 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
     } catch (err) {
       setDialog({
         tone: 'danger',
-        title: 'Errore nella condivisione',
-        message: err instanceof Error ? err.message : 'Impossibile aprire la finestra di condivisione.',
-        confirmLabel: 'Chiudi',
+        title: t('vehicleDetail.export.shareErrorTitle'),
+        message: getTranslatedErrorMessage(err, 'vehicleDetail.export.shareErrorFallback'),
+        confirmLabel: t('vehicleDetail.export.close'),
       });
     }
   };
@@ -223,10 +236,10 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
     if (records.length === 0) {
       setDialog({
         tone: 'info',
-        title: 'Nessuna manutenzione',
-        message: 'Non ci sono ancora manutenzioni da esportare. Registra il primo intervento per generare il PDF.',
-        confirmLabel: isWritable ? 'Aggiungi manutenzione' : undefined,
-        cancelLabel: 'Chiudi',
+        title: t('vehicleDetail.export.noRecordsTitle'),
+        message: t('vehicleDetail.export.noRecordsMessage'),
+        confirmLabel: isWritable ? t('vehicleDetail.export.addMaintenance') : undefined,
+        cancelLabel: t('vehicleDetail.export.close'),
         onConfirm: isWritable
           ? () => {
               navigation.navigate('MaintenanceForm', { vehicleId: vehicle.id, mode: 'create' });
@@ -236,7 +249,7 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
       return;
     }
     setIsExporting(true);
-    setExportProgress('Avvio esportazione...');
+    setExportProgress(t('vehicleDetail.documents.startingExport'));
 
     try {
       const result = await exportVehicleMaintenanceHistoryPdf(
@@ -249,9 +262,9 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
     } catch (error) {
       setDialog({
         tone: 'danger',
-        title: 'Esportazione non riuscita',
-        message: error instanceof Error ? error.message : 'Si è verificato un errore imprevisto durante la generazione del PDF.',
-        confirmLabel: 'Chiudi',
+        title: t('vehicleDetail.export.exportFailedTitle'),
+        message: getTranslatedErrorMessage(error, 'vehicleDetail.export.exportFailedFallback'),
+        confirmLabel: t('vehicleDetail.export.close'),
       });
     } finally {
       setIsExporting(false);
@@ -265,8 +278,8 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
       navigation.goBack();
     } catch (error) {
       setDialog({
-        title: 'Eliminazione non riuscita',
-        message: error instanceof Error ? error.message : 'Riprova tra poco.',
+        title: t('vehicleDetail.dangerZone.deleteErrorTitle'),
+        message: getTranslatedErrorMessage(error, 'vehicleDetail.dangerZone.deleteErrorFallback'),
       });
     }
   };
@@ -278,9 +291,9 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
     }
     setDialog({
       tone: 'danger',
-      title: 'Elimina veicolo',
-      message: 'Vuoi rimuovere questo veicolo e le attività associate? L’operazione non può essere annullata.',
-      confirmLabel: 'Elimina',
+      title: t('vehicleDetail.dangerZone.deleteTitle'),
+      message: t('vehicleDetail.dangerZone.deleteMessage'),
+      confirmLabel: t('vehicleDetail.dangerZone.deleteConfirm'),
       onConfirm: () => { void removeVehicle(); },
     });
   };
@@ -293,7 +306,7 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
       ) : null}
 
       {/* Intestazione di navigazione */}
-      <ScreenContextHeader label="SCHEDA VEICOLO" onBack={() => navigation.goBack()} />
+      <ScreenContextHeader label={t('vehicleDetail.headerLabel')} onBack={() => navigation.goBack()} />
 
       {/* Avviso Veicolo Secondario in sola consultazione */}
       {!isWritable && !requiresPrimarySelection ? (
@@ -301,9 +314,7 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
           <View style={styles.secondaryNoticeIconWrap}>
             <Info size={16} color={colors.primary} />
           </View>
-          <Text style={styles.secondaryNoticeText}>
-            Veicolo secondario (Piano Free) — In sola consultazione. Le modifiche ai dati e la registrazione di nuovi interventi sono consentite solo sul veicolo principale.
-          </Text>
+          <Text style={styles.secondaryNoticeText}>{t('vehicleDetail.readOnlyNotice')}</Text>
         </View>
       ) : null}
 
@@ -314,8 +325,14 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
             accessibilityRole="button"
             accessibilityLabel={
               vehicle.isPrimary
-                ? `${vehicle.brand} ${vehicle.model} è il tuo veicolo principale`
-                : `Imposta ${vehicle.brand} ${vehicle.model} come veicolo principale`
+                ? t('vehicleDetail.primaryAccessibility', {
+                    brand: vehicle.brand,
+                    model: vehicle.model,
+                  })
+                : t('vehicleDetail.setPrimaryAccessibility', {
+                    brand: vehicle.brand,
+                    model: vehicle.model,
+                  })
             }
             onPress={handleSetPrimary}
             hitSlop={6}
@@ -344,7 +361,9 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
               {vehicle.brand} {vehicle.model}
             </Text>
             <Text style={styles.heroSubtitle}>
-              {vehicle.year ? `Anno ${vehicle.year}` : 'Veicolo registrato'}
+              {vehicle.year
+                ? t('vehicleDetail.yearPrefix', { year: vehicle.year })
+                : t('vehicleDetail.registeredFallback')}
             </Text>
           </View>
         </View>
@@ -354,7 +373,7 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
         <View style={styles.heroBottomRow}>
           <View style={styles.heroBottomLeft}>
             <View style={styles.plateBadge}>
-              <Text style={styles.plateText}>{vehicle.plate || 'SENZA TARGA'}</Text>
+              <Text style={styles.plateText}>{vehicle.plate || t('vehicleDetail.noPlate')}</Text>
             </View>
           </View>
           <View style={styles.heroMileageSnippet}>
@@ -374,10 +393,10 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
             <CalendarRange size={18} color={colors.primary} strokeWidth={2.2} />
           </View>
           <Text style={styles.metricValue} numberOfLines={1} adjustsFontSizeToFit>
-            {records[0] ? formatDate(records[0].date) : 'Nessuno'}
+            {records[0] ? formatDate(records[0].date) : t('vehicleDetail.metrics.noService')}
           </Text>
           <Text style={styles.metricLabel} numberOfLines={1}>
-            Ultimo intervento
+            {t('vehicleDetail.metrics.lastService')}
           </Text>
         </View>
 
@@ -390,7 +409,7 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
             {formatCurrency(totalCost)}
           </Text>
           <Text style={styles.metricLabel} numberOfLines={1}>
-            Totale spese
+            {t('vehicleDetail.metrics.totalSpent')}
           </Text>
         </View>
       </View>
@@ -399,7 +418,7 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
       {isWritable ? (
         <View style={styles.actionsBlock}>
           <ActionButton
-            title="Aggiungi manutenzione"
+            title={t('vehicleDetail.actions.addMaintenance')}
             icon={<Plus size={18} color={colors.white} strokeWidth={2.4} />}
             onPress={() => navigation.navigate('MaintenanceForm', { vehicleId: vehicle.id, mode: 'create' })}
             style={styles.primaryActionButton}
@@ -408,7 +427,7 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
           <View style={styles.secondaryActionsRow}>
             <View style={styles.secondaryActionCol}>
               <ActionButton
-                title="Aggiorna km"
+                title={t('vehicleDetail.actions.updateMileage')}
                 variant="secondary"
                 icon={<Gauge size={15} color={colors.primary} strokeWidth={2} />}
                 onPress={() => navigation.navigate('VehicleForm', { mode: 'mileage', vehicleId: vehicle.id })}
@@ -416,7 +435,7 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
             </View>
             <View style={styles.secondaryActionCol}>
               <ActionButton
-                title="Modifica veicolo"
+                title={t('vehicleDetail.actions.editVehicle')}
                 variant="secondary"
                 icon={<PencilLine size={15} color={colors.primary} strokeWidth={2} />}
                 onPress={() => navigation.navigate('VehicleForm', { mode: 'edit', vehicleId: vehicle.id })}
@@ -429,7 +448,7 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
       {/* 4. Attività Recenti */}
       <View style={styles.sectionHeader}>
         <View style={styles.sectionTitleRow}>
-          <Text style={styles.sectionTitle}>Attività recenti</Text>
+          <Text style={styles.sectionTitle}>{t('vehicleDetail.recentServices.title')}</Text>
           {records.length > 0 ? (
             <View style={styles.counterBadge}>
               <Text style={styles.counterBadgeText}>{records.length}</Text>
@@ -439,12 +458,12 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
         {records.length > 0 ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Vedi tutti i ${records.length} interventi`}
+            accessibilityLabel={t('vehicleDetail.recentServices.seeAllAccessibility', { count: records.length })}
             onPress={() => navigation.navigate('MaintenanceHistory', { vehicleId: vehicle.id })}
             style={({ pressed }) => [styles.seeAllButton, pressed && styles.seeAllButtonPressed]}
             hitSlop={8}
           >
-            <Text style={styles.seeAllText}>Vedi tutte</Text>
+            <Text style={styles.seeAllText}>{t('vehicleDetail.recentServices.seeAll')}</Text>
             <ChevronRight size={14} color={colors.primary} strokeWidth={2.4} />
           </Pressable>
         ) : null}
@@ -466,15 +485,15 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
           <View style={styles.emptyIconWrap}>
             <Wrench size={26} color={colors.primary} strokeWidth={1.8} />
           </View>
-          <Text style={styles.emptyTitle}>Nessun intervento registrato</Text>
+          <Text style={styles.emptyTitle}>{t('vehicleDetail.recentServices.emptyTitle')}</Text>
           <Text style={styles.emptySubtitle}>
             {isWritable
-              ? 'Registra il primo tagliando, cambio olio o spesa per iniziare a costruire lo storico di questo veicolo.'
-              : 'Nessuna manutenzione registrata per questo veicolo secondario.'}
+              ? t('vehicleDetail.recentServices.emptySubtitleWritable')
+              : t('vehicleDetail.recentServices.emptySubtitleReadOnly')}
           </Text>
           {isWritable ? (
             <ActionButton
-              title="Registra primo intervento"
+              title={t('vehicleDetail.recentServices.emptyCta')}
               size="compact"
               icon={<Plus size={15} color={colors.white} strokeWidth={2.4} />}
               onPress={() => navigation.navigate('MaintenanceForm', { vehicleId: vehicle.id, mode: 'create' })}
@@ -486,7 +505,7 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
 
       {/* 5. Sezione Storico e Documenti */}
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Storico e Documenti</Text>
+        <Text style={styles.sectionTitle}>{t('vehicleDetail.documents.sectionTitle')}</Text>
       </View>
 
       <View style={styles.documentsCard}>
@@ -495,27 +514,29 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
             <FileDown size={20} color={colors.primary} strokeWidth={2} />
           </View>
           <View style={styles.documentCopy}>
-            <Text style={styles.documentTitle}>Archivio documentale</Text>
-            <Text style={styles.documentSubtitle}>
-              Esporta lo storico completo in formato PDF o consulta l'elenco cronologico degli interventi.
-            </Text>
+            <Text style={styles.documentTitle}>{t('vehicleDetail.documents.cardTitle')}</Text>
+            <Text style={styles.documentSubtitle}>{t('vehicleDetail.documents.cardSubtitle')}</Text>
           </View>
         </View>
 
         <View style={styles.documentButtons}>
           <ActionButton
-            title={isExporting ? (exportProgress || 'Generazione PDF...') : 'Esporta storico PDF'}
+            title={
+              isExporting
+                ? exportProgress || t('vehicleDetail.documents.exportingPdf')
+                : t('vehicleDetail.documents.exportPdf')
+            }
             variant="secondary"
             icon={<FileDown size={16} color={colors.primary} strokeWidth={2} />}
             loading={isExporting}
-            loadingTitle={exportProgress || 'Generazione PDF...'}
+            loadingTitle={exportProgress || t('vehicleDetail.documents.exportingPdf')}
             disabled={isExporting}
             onPress={handleExportPdf}
             style={styles.documentActionButton}
           />
 
           <ActionButton
-            title="Apri storico completo"
+            title={t('vehicleDetail.documents.openHistory')}
             variant="secondary"
             icon={<History size={16} color={colors.primary} strokeWidth={2} />}
             onPress={() => navigation.navigate('MaintenanceHistory', { vehicleId: vehicle.id })}
@@ -526,9 +547,9 @@ export const VehicleDetailScreen: React.FC<Props> = ({ navigation, route }) => {
 
       {/* 6. Gestione ed Eliminazione Veicolo (Zona Cautela separata) */}
       <View style={styles.dangerZone}>
-        <Text style={styles.dangerEyebrow}>GESTIONE VEICOLO</Text>
+        <Text style={styles.dangerEyebrow}>{t('vehicleDetail.dangerZone.eyebrow')}</Text>
         <ActionButton
-          title="Elimina veicolo"
+          title={t('vehicleDetail.dangerZone.deleteCta')}
           variant="danger"
           icon={<Trash2 size={16} color={colors.danger} strokeWidth={2} />}
           onPress={handleDeleteVehicle}

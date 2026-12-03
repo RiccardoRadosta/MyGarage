@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import {
   AlertCircle,
   CarFront,
@@ -32,6 +33,7 @@ export type PremiumModalProps = {
 };
 
 export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) => {
+  const { t } = useTranslation();
   const { plan } = useApp();
   const colors = useAppColors();
   const styles = createStyles(colors);
@@ -98,7 +100,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) 
       <View style={styles.backdrop}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Chiudi finestra"
+          accessibilityLabel={t('common.closeWindow')}
           onPress={isBusy ? undefined : onClose}
           style={StyleSheet.absoluteFill}
         />
@@ -111,7 +113,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) 
           {/* Pulsante di chiusura (X) in alto a destra */}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Chiudi"
+            accessibilityLabel={t('common.close')}
             onPress={isBusy ? undefined : onClose}
             disabled={isBusy}
             hitSlop={12}
@@ -130,9 +132,9 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) 
               <View style={styles.crownWrap}>
                 <Crown size={22} color="#F59E0B" strokeWidth={2.4} />
               </View>
-              <Text style={styles.title}>Porta il tuo garage al livello successivo</Text>
+              <Text style={styles.title}>{t('premiumModal.title')}</Text>
               <Text style={styles.subtitle}>
-                Scopri tutte le funzionalità di MyGarage Premium.
+                {t('premiumModal.subtitle')}
               </Text>
             </View>
 
@@ -141,7 +143,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) 
               <View style={styles.errorBanner}>
                 <AlertCircle size={18} color={colors.dangerStrong} style={styles.errorIcon} />
                 <View style={styles.errorCopy}>
-                  <Text style={styles.errorTitle}>Attenzione</Text>
+                  <Text style={styles.errorTitle}>{t('premiumModal.warningTitle')}</Text>
                   <Text style={styles.errorMessage}>{billingError.message}</Text>
                   {billingError.isRetryable ? (
                     <Pressable
@@ -149,7 +151,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) 
                       onPress={() => void retryVerification()}
                       style={styles.retryButton}
                     >
-                      <Text style={styles.retryButtonText}>Riprova verifica</Text>
+                      <Text style={styles.retryButtonText}>{t('premiumModal.retryVerification')}</Text>
                     </Pressable>
                   ) : null}
                 </View>
@@ -160,9 +162,9 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) 
               <View style={styles.successBanner}>
                 <CheckCircle2 size={18} color="#059669" style={styles.errorIcon} />
                 <View style={styles.errorCopy}>
-                  <Text style={styles.successTitle}>Abbonamento ripristinato</Text>
+                  <Text style={styles.successTitle}>{t('premiumModal.restoreSuccessTitle')}</Text>
                   <Text style={styles.successMessage}>
-                    Il tuo piano MyGarage Premium è stato riconosciuto e attivato.
+                    {t('premiumModal.restoreSuccessMessage')}
                   </Text>
                 </View>
               </View>
@@ -175,9 +177,9 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) 
                   <CarFront size={15} color="#F59E0B" strokeWidth={2.2} />
                 </View>
                 <View style={styles.featureContent}>
-                  <Text style={styles.featureTitle}>Veicoli illimitati</Text>
+                  <Text style={styles.featureTitle}>{t('premiumModal.features.unlimitedVehiclesTitle')}</Text>
                   <Text style={styles.featureDesc}>
-                    Aggiungi e gestisci senza limiti tutte le tue auto, moto e furgoni.
+                    {t('premiumModal.features.unlimitedVehiclesDesc')}
                   </Text>
                 </View>
               </View>
@@ -187,9 +189,9 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) 
                   <Wrench size={15} color="#F59E0B" strokeWidth={2.2} />
                 </View>
                 <View style={styles.featureContent}>
-                  <Text style={styles.featureTitle}>Manutenzioni e spese illimitate</Text>
+                  <Text style={styles.featureTitle}>{t('premiumModal.features.unlimitedMaintenanceTitle')}</Text>
                   <Text style={styles.featureDesc}>
-                    Registra interventi, tagliandi e spese senza alcun vincolo numerico.
+                    {t('premiumModal.features.unlimitedMaintenanceDesc')}
                   </Text>
                 </View>
               </View>
@@ -199,9 +201,9 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) 
                   <Paperclip size={15} color="#F59E0B" strokeWidth={2.2} />
                 </View>
                 <View style={styles.featureContent}>
-                  <Text style={styles.featureTitle}>Allegati PDF e immagini</Text>
+                  <Text style={styles.featureTitle}>{t('premiumModal.features.attachmentsTitle')}</Text>
                   <Text style={styles.featureDesc}>
-                    Conserva fatture, libretti e scontrini direttamente nel fascicolo del veicolo.
+                    {t('premiumModal.features.attachmentsDesc')}
                   </Text>
                 </View>
               </View>
@@ -211,9 +213,9 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) 
                   <FileDown size={15} color="#F59E0B" strokeWidth={2.2} />
                 </View>
                 <View style={styles.featureContent}>
-                  <Text style={styles.featureTitle}>Esportazione report PDF</Text>
+                  <Text style={styles.featureTitle}>{t('premiumModal.features.pdfExportTitle')}</Text>
                   <Text style={styles.featureDesc}>
-                    Scarica o stampa il report cronologico completo della storia di ogni mezzo.
+                    {t('premiumModal.features.pdfExportDesc')}
                   </Text>
                 </View>
               </View>
@@ -223,9 +225,9 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) 
                   <Sparkles size={15} color="#F59E0B" strokeWidth={2.2} />
                 </View>
                 <View style={styles.featureContent}>
-                  <Text style={styles.featureTitle}>Nessuna pubblicità</Text>
+                  <Text style={styles.featureTitle}>{t('premiumModal.features.noAdsTitle')}</Text>
                   <Text style={styles.featureDesc}>
-                    Un'esperienza pulita, veloce e priva di interruzioni pubblicitarie.
+                    {t('premiumModal.features.noAdsDesc')}
                   </Text>
                 </View>
               </View>
@@ -236,22 +238,24 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) 
               {isPriceLoading ? (
                 <View style={styles.priceLoadingRow}>
                   <ActivityIndicator size="small" color="#D97706" />
-                  <Text style={styles.priceLoadingText}>Caricamento prezzo da Google Play...</Text>
+                  <Text style={styles.priceLoadingText}>{t('premiumModal.priceLoading')}</Text>
                 </View>
               ) : isPriceAvailable && displayPrice ? (
                 <View style={styles.priceAvailableWrap}>
-                  <Text style={styles.priceHighlight}>{displayPrice} / mese</Text>
+                  <Text style={styles.priceHighlight}>
+                    {t('premiumModal.pricePerMonth', { price: displayPrice })}
+                  </Text>
                   <Text style={styles.priceSubtext}>
-                    Abbonamento mensile Google Play · Disdici quando vuoi dallo store
+                    {t('premiumModal.subscriptionSubtext')}
                   </Text>
                 </View>
               ) : (
                 <View style={styles.priceUnavailableWrap}>
                   <Text style={styles.priceUnavailableText}>
-                    {priceError || 'Prezzo non disponibile al momento da Google Play.'}
+                    {priceError || t('premiumModal.priceUnavailableFallback')}
                   </Text>
                   <Text style={styles.priceSubtext}>
-                    Verifica la connessione o l'account Google Play Store.
+                    {t('premiumModal.priceUnavailableHint')}
                   </Text>
                 </View>
               )}
@@ -262,10 +266,10 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) 
               <ActionButton
                 title={
                   isPurchasing
-                    ? 'Apertura Google Play...'
+                    ? t('premiumModal.ctaOpeningStore')
                     : isVerifying
-                      ? 'Verifica abbonamento...'
-                      : 'Passa a Premium'
+                      ? t('premiumModal.ctaVerifying')
+                      : t('premiumModal.ctaUpgrade')
                 }
                 variant="primary"
                 loading={isPurchasing || isVerifying}
@@ -278,7 +282,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) 
               {/* Ripristino Acquisti Discreto */}
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Ripristina acquisti precedenti"
+                accessibilityLabel={t('premiumModal.restoreAccessibility')}
                 onPress={handleRestore}
                 disabled={isBusy}
                 hitSlop={8}
@@ -287,12 +291,12 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({ visible, onClose }) 
                 {isRestoring ? (
                   <View style={styles.restoreRow}>
                     <ActivityIndicator size="small" color={colors.primary} />
-                    <Text style={styles.restoreText}>Ripristino in corso...</Text>
+                    <Text style={styles.restoreText}>{t('premiumModal.restoring')}</Text>
                   </View>
                 ) : (
                   <View style={styles.restoreRow}>
                     <RotateCcw size={13} color={colors.muted} strokeWidth={2.2} />
-                    <Text style={styles.restoreText}>Hai già un abbonamento? Ripristina acquisti</Text>
+                    <Text style={styles.restoreText}>{t('premiumModal.restorePrompt')}</Text>
                   </View>
                 )}
               </Pressable>

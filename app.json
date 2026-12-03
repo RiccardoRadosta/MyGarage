@@ -65,7 +65,8 @@
           "androidAppId": "ca-app-pub-3502273319280030~9900883540",
           "delayAppMeasurementInit": true
         }
-      ]
+      ],
+      "expo-localization"
     ],
     "extra": {
       "eas": {

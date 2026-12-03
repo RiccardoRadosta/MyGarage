@@ -9,6 +9,7 @@ import { attachmentsApi, maintenancesApi } from '../api/api';
 import { apiClient } from '../api/ApiClient';
 import { fromApiMaintenance } from '../api/mappers';
 import { formatCurrency, formatDate, formatMileage } from '../../utils/maintenance';
+import i18n, { getFormattingLocale, getTranslatedErrorMessage, translateMaintenanceType } from '../../i18n';
 
 export type ExportProgressCallback = (message: string, current?: number, total?: number) => void;
 
@@ -135,7 +136,7 @@ const fetchRecordAttachment = async (
   recordId: string
 ): Promise<DownloadedAttachment> => {
   try {
-    let fileName = 'allegato';
+    let fileName = i18n.t('pdfExport.defaultAttachmentName');
     try {
       const metadata = await attachmentsApi.metadata(recordId);
       if (metadata?.fileName) fileName = metadata.fileName;
@@ -148,7 +149,7 @@ const fetchRecordAttachment = async (
     );
 
     if (!bytes || bytes.length === 0) {
-      return { kind: 'error', reason: 'File vuoto o non disponibile sul server.' };
+      return { kind: 'error', reason: i18n.t('pdfExport.errors.emptyOrUnavailable') };
     }
 
     const lowerContent = (contentType || '').toLowerCase();
@@ -156,7 +157,7 @@ const fetchRecordAttachment = async (
     // Riconoscimento PDF
     if (lowerContent.includes('application/pdf') || isPdfBytes(bytes)) {
       if (!isPdfBytes(bytes)) {
-        return { kind: 'error', reason: 'Formato PDF non valido o corrotto.' };
+        return { kind: 'error', reason: i18n.t('pdfExport.errors.invalidOrCorruptPdf') };
       }
       return { kind: 'pdf', bytes, fileName };
     }
@@ -172,9 +173,12 @@ const fetchRecordAttachment = async (
       return { kind: 'jpeg', base64DataUri, fileName };
     }
 
-    return { kind: 'error', reason: `Formato file '${contentType}' non supportato per l'esportazione.` };
+    return {
+      kind: 'error',
+      reason: i18n.t('pdfExport.errors.unsupportedFormat', { contentType }),
+    };
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Errore durante il download.';
+    const message = getTranslatedErrorMessage(error, 'pdfExport.errors.downloadFailed');
     return { kind: 'error', reason: message };
   }
 };
@@ -598,7 +602,7 @@ const buildHeaderAndVehicleHtml = (
   records: MaintenanceRecord[],
   totalCost: number
 ): string => {
-  const generationDate = new Date().toLocaleDateString('it-IT', {
+  const generationDate = new Date().toLocaleDateString(getFormattingLocale(), {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -609,43 +613,43 @@ const buildHeaderAndVehicleHtml = (
   return `
     <div class="header-card">
       <div>
-        <div class="app-name">Il Mio Garage</div>
-        <h1 class="doc-title">Storico Manutenzioni</h1>
+        <div class="app-name">${escapeHtml(i18n.t('pdfExport.appName'))}</div>
+        <h1 class="doc-title">${escapeHtml(i18n.t('pdfExport.documentTitle'))}</h1>
       </div>
       <div class="generation-date">
-        Generato il<br><strong>${escapeHtml(generationDate)}</strong>
+        ${escapeHtml(i18n.t('pdfExport.generatedOn'))}<br><strong>${escapeHtml(generationDate)}</strong>
       </div>
     </div>
 
     <div class="grid-2">
       <div class="info-panel">
-        <div class="panel-heading">Dati Veicolo</div>
+        <div class="panel-heading">${escapeHtml(i18n.t('pdfExport.vehicleDetailsHeading'))}</div>
         <div class="vehicle-main">${escapeHtml(vehicle.brand)} ${escapeHtml(vehicle.model)}</div>
         <div class="vehicle-detail-row">
-          <span>Targa: <strong>${escapeHtml(vehicle.plate || '-')}</strong></span>
-          <span>Anno: <strong>${vehicle.year ? String(vehicle.year) : '-'}</strong></span>
-          <span>Km attuali: <strong>${formatMileage(vehicle.mileage)}</strong></span>
+          <span>${escapeHtml(i18n.t('pdfExport.plateLabel'))} <strong>${escapeHtml(vehicle.plate || '-')}</strong></span>
+          <span>${escapeHtml(i18n.t('pdfExport.yearLabel'))} <strong>${vehicle.year ? String(vehicle.year) : '-'}</strong></span>
+          <span>${escapeHtml(i18n.t('pdfExport.currentMileageLabel'))} <strong>${formatMileage(vehicle.mileage)}</strong></span>
         </div>
       </div>
 
       <div class="info-panel">
-        <div class="panel-heading">Riepilogo Spese</div>
+        <div class="panel-heading">${escapeHtml(i18n.t('pdfExport.expenseSummaryHeading'))}</div>
         <div class="summary-stats">
           <div class="stat-block">
             <div class="stat-val">${records.length}</div>
-            <div class="stat-label">Interventi totali</div>
+            <div class="stat-label">${escapeHtml(i18n.t('pdfExport.totalServicesLabel'))}</div>
           </div>
           <div class="stat-block" style="text-align: right;">
             <div class="stat-val stat-val-highlight">${formatCurrency(totalCost)}</div>
-            <div class="stat-label">Spesa complessiva</div>
+            <div class="stat-label">${escapeHtml(i18n.t('pdfExport.totalSpendingLabel'))}</div>
           </div>
         </div>
       </div>
     </div>
 
     <div class="section-divider">
-      <span>Elenco degli interventi eseguiti</span>
-      <span>${records.length} registrazioni</span>
+      <span>${escapeHtml(i18n.t('pdfExport.servicesListHeading'))}</span>
+      <span>${escapeHtml(i18n.t('pdfExport.recordsCount', { count: records.length }))}</span>
     </div>
   `;
 };
@@ -662,43 +666,44 @@ const buildPdfAttachmentSeparatorBlockHtml = (
   record: MaintenanceRecord,
   fileName?: string
 ): string => {
+  const translatedType = translateMaintenanceType(record.type);
   return `
     <div class="separator-wrapper">
       <div class="separator-top">
-        <div class="app-name">IL MIO GARAGE — ALLEGATI UFFICIALI</div>
-        <div class="generation-date">Veicolo: <strong>${escapeHtml(vehicle.brand)} ${escapeHtml(vehicle.model)} (${escapeHtml(vehicle.plate || '-')})</strong></div>
+        <div class="app-name">${escapeHtml(i18n.t('pdfExport.separatorHeaderApp'))}</div>
+        <div class="generation-date">${escapeHtml(i18n.t('pdfExport.separatorVehicleLabel'))} <strong>${escapeHtml(vehicle.brand)} ${escapeHtml(vehicle.model)} (${escapeHtml(vehicle.plate || '-')})</strong></div>
       </div>
 
       <div class="separator-hero">
-        <div class="separator-badge">DOCUMENTO ORIGINALE</div>
-        <h1 class="separator-main-title">ALLEGATO DELL'INTERVENTO</h1>
-        <p class="separator-subtitle">Scheda descrittiva del documento PDF associato alla manutenzione</p>
+        <div class="separator-badge">${escapeHtml(i18n.t('pdfExport.separatorBadge'))}</div>
+        <h1 class="separator-main-title">${escapeHtml(i18n.t('pdfExport.separatorTitle'))}</h1>
+        <p class="separator-subtitle">${escapeHtml(i18n.t('pdfExport.separatorSubtitle'))}</p>
       </div>
 
       <div class="separator-card">
-        <div class="separator-type-title">Intervento: ${escapeHtml(record.type)}</div>
+        <div class="separator-type-title">${escapeHtml(i18n.t('pdfExport.separatorServiceTitle', { type: translatedType }))}</div>
         <div class="separator-grid">
           <div class="separator-info-item">
-            <span class="separator-label">Data intervento</span>
+            <span class="separator-label">${escapeHtml(i18n.t('pdfExport.separatorDateLabel'))}</span>
             <span class="separator-value">${formatDate(record.date)}</span>
           </div>
           <div class="separator-info-item">
-            <span class="separator-label">Chilometraggio</span>
+            <span class="separator-label">${escapeHtml(i18n.t('pdfExport.separatorMileageLabel'))}</span>
             <span class="separator-value">${formatMileage(record.mileage)}</span>
           </div>
           <div class="separator-info-item">
-            <span class="separator-label">Importo registrato</span>
+            <span class="separator-label">${escapeHtml(i18n.t('pdfExport.separatorAmountLabel'))}</span>
             <span class="separator-value">${formatCurrency(record.cost)}</span>
           </div>
           <div class="separator-info-item">
-            <span class="separator-label">Veicolo associato</span>
+            <span class="separator-label">${escapeHtml(i18n.t('pdfExport.separatorVehicleFieldLabel'))}</span>
             <span class="separator-value">${escapeHtml(vehicle.brand)} ${escapeHtml(vehicle.model)} (${escapeHtml(vehicle.plate || '-')})</span>
           </div>
         </div>
 
         ${record.notes?.trim() ? `
         <div style="margin-top: 14px; padding-top: 10px; border-top: 1.5px solid #e2e8f0;">
-          <div class="separator-label">Note intervento</div>
+          <div class="separator-label">${escapeHtml(i18n.t('pdfExport.separatorNotesLabel'))}</div>
           <div style="font-size: 13.5px; color: #334155; margin-top: 3px; line-height: 1.4;">${escapeHtml(record.notes)}</div>
         </div>
         ` : ''}
@@ -706,14 +711,18 @@ const buildPdfAttachmentSeparatorBlockHtml = (
         <div class="separator-file-callout">
           <div class="separator-file-icon">📄</div>
           <div>
-            <div class="separator-file-name">${escapeHtml(fileName || 'allegato_manutenzione.pdf')}</div>
-            <div class="separator-file-notice">Nelle pagine successive viene riprodotto integralmente il documento PDF originale allegato dall'utente.</div>
+            <div class="separator-file-name">${escapeHtml(fileName || i18n.t('pdfExport.separatorDefaultFileName'))}</div>
+            <div class="separator-file-notice">${escapeHtml(i18n.t('pdfExport.separatorFileNotice'))}</div>
           </div>
         </div>
       </div>
 
       <div class="separator-footer">
-        Il Mio Garage • Documentazione digitale per ${escapeHtml(vehicle.brand)} ${escapeHtml(vehicle.model)} (${escapeHtml(vehicle.plate || '-')})
+        ${escapeHtml(i18n.t('pdfExport.separatorFooter', {
+          brand: vehicle.brand,
+          model: vehicle.model,
+          plate: vehicle.plate || '-',
+        }))}
       </div>
     </div>
   `;
@@ -726,6 +735,7 @@ const buildMaintenanceCardHtml = (
   record: MaintenanceRecord,
   attachment?: DownloadedAttachment
 ): string => {
+  const translatedType = translateMaintenanceType(record.type);
   let attachmentHtml = '';
 
   if (attachment) {
@@ -733,26 +743,31 @@ const buildMaintenanceCardHtml = (
       attachmentHtml = `
         <div class="attachment-preview">
           <div class="attachment-header">
-            <span class="attachment-tag">FOTOGRAFIA ALLEGATA</span>
-            <span class="attachment-title">Intervento: <strong>${escapeHtml(record.type)}</strong> del <strong>${formatDate(record.date)}</strong></span>
+            <span class="attachment-tag">${escapeHtml(i18n.t('pdfExport.photoTag'))}</span>
+            <span class="attachment-title">${i18n.t('pdfExport.photoTitleHtml', {
+              type: escapeHtml(translatedType),
+              date: formatDate(record.date),
+            })}</span>
           </div>
           <div class="attachment-image-wrap">
-            <img src="${attachment.base64DataUri}" class="attachment-img" alt="Fotografia manutenzione" />
+            <img src="${attachment.base64DataUri}" class="attachment-img" alt="${escapeHtml(i18n.t('pdfExport.photoAlt'))}" />
           </div>
-          ${attachment.fileName ? `<div class="attachment-filename">File: ${escapeHtml(attachment.fileName)}</div>` : ''}
+          ${attachment.fileName ? `<div class="attachment-filename">${escapeHtml(i18n.t('pdfExport.fileLabel', { fileName: attachment.fileName }))}</div>` : ''}
         </div>
       `;
     } else if (attachment.kind === 'pdf') {
       attachmentHtml = `
         <div class="pdf-notice-box">
-          <div class="pdf-notice-title">📄 Documento PDF allegato: ${escapeHtml(attachment.fileName || 'allegato.pdf')}</div>
-          <div class="pdf-notice-desc">Il documento completo è inserito a seguire con apposita scheda identificativa «ALLEGATO DELL'INTERVENTO».</div>
+          <div class="pdf-notice-title">${escapeHtml(i18n.t('pdfExport.pdfNoticeTitle', {
+            fileName: attachment.fileName || i18n.t('pdfExport.pdfNoticeDefaultFileName'),
+          }))}</div>
+          <div class="pdf-notice-desc">${escapeHtml(i18n.t('pdfExport.pdfNoticeDesc'))}</div>
         </div>
       `;
     } else if (attachment.kind === 'error') {
       attachmentHtml = `
         <div class="warning-box">
-          ⚠️ <strong>Allegato non disponibile:</strong> ${escapeHtml(attachment.reason)}
+          ⚠️ <strong>${escapeHtml(i18n.t('pdfExport.attachmentUnavailableLabel'))}</strong> ${escapeHtml(attachment.reason)}
         </div>
       `;
     }
@@ -761,16 +776,16 @@ const buildMaintenanceCardHtml = (
   return `
     <div class="maintenance-card">
       <div class="maintenance-top">
-        <span class="type-badge">${escapeHtml(record.type)}</span>
+        <span class="type-badge">${escapeHtml(translatedType)}</span>
         <span class="cost-badge">${formatCurrency(record.cost)}</span>
       </div>
       <div class="maintenance-meta-grid">
-        <div class="meta-item">📅 Data: <strong>${formatDate(record.date)}</strong></div>
-        <div class="meta-item">⏱️ Chilometri: <strong>${formatMileage(record.mileage)}</strong></div>
+        <div class="meta-item">${escapeHtml(i18n.t('pdfExport.cardDateLabel'))} <strong>${formatDate(record.date)}</strong></div>
+        <div class="meta-item">${escapeHtml(i18n.t('pdfExport.cardMileageLabel'))} <strong>${formatMileage(record.mileage)}</strong></div>
       </div>
       ${record.notes?.trim() ? `
         <div class="notes-box">
-          <div class="notes-title">Note</div>
+          <div class="notes-title">${escapeHtml(i18n.t('pdfExport.cardNotesTitle'))}</div>
           <div>${escapeHtml(record.notes)}</div>
         </div>
       ` : ''}
@@ -788,7 +803,7 @@ export const generateVehicleMaintenanceHistoryPdf = async (
   fallbackRecords: MaintenanceRecord[],
   onProgress?: ExportProgressCallback
 ): Promise<GeneratePdfResult> => {
-  onProgress?.('Verifica interventi in corso...');
+  onProgress?.(i18n.t('pdfExport.progress.checkingRecords'));
 
   // 1. Recupero interventi aggiornati (da API se configurata, altrimenti fallback)
   let allRecords: MaintenanceRecord[] = fallbackRecords;
@@ -817,7 +832,10 @@ export const generateVehicleMaintenanceHistoryPdf = async (
     for (let i = 0; i < recordsWithAttachment.length; i++) {
       const record = recordsWithAttachment[i];
       onProgress?.(
-        `Download allegato ${i + 1} di ${recordsWithAttachment.length}...`,
+        i18n.t('pdfExport.progress.downloadingAttachment', {
+          current: i + 1,
+          total: recordsWithAttachment.length,
+        }),
         i + 1,
         recordsWithAttachment.length
       );
@@ -836,7 +854,7 @@ export const generateVehicleMaintenanceHistoryPdf = async (
     }
   }
 
-  onProgress?.('Composizione del documento PDF...');
+  onProgress?.(i18n.t('pdfExport.progress.composingPdf'));
 
   // 3. Generazione e assemblaggio PDF con pdf-lib ed expo-print
   const finalPdfDoc = await PDFDocument.create();
@@ -853,9 +871,9 @@ export const generateVehicleMaintenanceHistoryPdf = async (
       <body>
         ${buildHeaderAndVehicleHtml(vehicle, sortedRecords, totalCost)}
         <div class="empty-state">
-          Nessun intervento di manutenzione registrato per questo veicolo.
+          ${escapeHtml(i18n.t('pdfExport.emptyState'))}
         </div>
-        <div class="footer-meta">Documento generato da Il Mio Garage</div>
+        <div class="footer-meta">${escapeHtml(i18n.t('pdfExport.footerMeta'))}</div>
       </body>
       </html>
     `;
@@ -877,7 +895,7 @@ export const generateVehicleMaintenanceHistoryPdf = async (
         </head>
         <body>
           ${htmlContent}
-          <div class="footer-meta">Documento generato da Il Mio Garage</div>
+          <div class="footer-meta">${escapeHtml(i18n.t('pdfExport.footerMeta'))}</div>
         </body>
         </html>
       `;
@@ -912,7 +930,7 @@ export const generateVehicleMaintenanceHistoryPdf = async (
             maintenanceId: record.id,
             type: record.type,
             date: record.date,
-            reason: pdfErr instanceof Error ? pdfErr.message : 'Impossibile leggere le pagine del PDF allegato.',
+            reason: getTranslatedErrorMessage(pdfErr, 'pdfExport.errors.unreadablePdfPages'),
           });
         }
       }
@@ -924,12 +942,12 @@ export const generateVehicleMaintenanceHistoryPdf = async (
     }
   }
 
-  onProgress?.('Finalizzazione documento...');
+  onProgress?.(i18n.t('pdfExport.progress.finalizingPdf'));
 
   // 4. Salvataggio su file temporaneo cache per preview / condivisione
   const finalPdfBase64 = await finalPdfDoc.saveAsBase64();
-  const sanitizedPlate = sanitizeFileName(vehicle.plate || 'VEICOLO');
-  const fileName = `storico-manutenzioni-${sanitizedPlate}.pdf`;
+  const sanitizedPlate = sanitizeFileName(vehicle.plate || i18n.t('pdfExport.defaultPlateFallback'));
+  const fileName = `${i18n.t('pdfExport.fileNamePrefix')}-${sanitizedPlate}.pdf`;
   const targetDir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
   const targetUri = `${targetDir}${fileName}`;
 
@@ -962,7 +980,7 @@ export const savePdfToDeviceAsync = async (
     if (Platform.OS === 'android') {
       const { StorageAccessFramework } = FileSystem;
       if (!StorageAccessFramework) {
-        return { status: 'error', message: 'Storage Access Framework non disponibile su questo dispositivo.' };
+        return { status: 'error', message: i18n.t('pdfExport.errors.safUnavailable') };
       }
 
       const sanitizedName = fileName.replace(/\.pdf$/i, '');
@@ -1000,7 +1018,7 @@ export const savePdfToDeviceAsync = async (
         } catch (pickerErr) {
           return {
             status: 'error',
-            message: pickerErr instanceof Error ? pickerErr.message : 'Impossibile aprire il selettore di cartella.',
+            message: getTranslatedErrorMessage(pickerErr, 'pdfExport.errors.folderPickerFailed'),
           };
         }
       }
@@ -1042,7 +1060,7 @@ export const savePdfToDeviceAsync = async (
       };
     }
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Errore imprevisto durante il salvataggio.';
+    const message = getTranslatedErrorMessage(err, 'pdfExport.errors.unexpectedSaveError');
     return { status: 'error', message };
   }
 };
@@ -1052,7 +1070,7 @@ export const savePdfToDeviceAsync = async (
  */
 export const sharePdfAsync = async (
   filePath: string,
-  dialogTitle: string = 'Condividi storico manutenzioni PDF'
+  dialogTitle: string = i18n.t('pdfExport.shareDialogTitleDefault')
 ): Promise<boolean> => {
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(filePath, {

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { TextInput } from 'react-native-paper';
 import { ActionButton } from '../../components/common/ActionButton';
 import { AppDialog, AppDialogOptions } from '../../components/common/AppDialog';
@@ -9,10 +10,12 @@ import { ScreenShell } from '../../components/common/ScreenShell';
 import { useApp } from '../../store/AppContext';
 import { AppColors, appRadius, appSpacing } from '../../theme/theme';
 import { useAppColors } from '../../theme/ThemeContext';
+import { getTranslatedErrorMessage } from '../../i18n';
 
 type Props = NativeStackScreenProps<any>;
 
 export const ProfileEditScreen: React.FC<Props> = ({ navigation }) => {
+  const { t } = useTranslation();
   const { user, updateProfile } = useApp();
   const colors = useAppColors();
   const styles = createStyles(colors);
@@ -26,12 +29,18 @@ export const ProfileEditScreen: React.FC<Props> = ({ navigation }) => {
     const trimmedEmail = email.trim();
 
     if (!trimmedName || trimmedName.length > 100) {
-      setDialog({ title: 'Nome non valido', message: 'Inserisci un nome da 1 a 100 caratteri.' });
+      setDialog({
+        title: t('profileEdit.errors.invalidNameTitle'),
+        message: t('profileEdit.errors.invalidNameMessage'),
+      });
       return;
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail) || trimmedEmail.length > 255) {
-      setDialog({ title: 'Email non valida', message: 'Controlla l’indirizzo email e riprova.' });
+      setDialog({
+        title: t('profileEdit.errors.invalidEmailTitle'),
+        message: t('profileEdit.errors.invalidEmailMessage'),
+      });
       return;
     }
 
@@ -41,8 +50,8 @@ export const ProfileEditScreen: React.FC<Props> = ({ navigation }) => {
       navigation.goBack();
     } catch (error) {
       setDialog({
-        title: 'Modifica non riuscita',
-        message: error instanceof Error ? error.message : 'Riprova tra poco.',
+        title: t('profileEdit.errors.failedTitle'),
+        message: getTranslatedErrorMessage(error),
       });
     } finally {
       setIsSaving(false);
@@ -51,14 +60,14 @@ export const ProfileEditScreen: React.FC<Props> = ({ navigation }) => {
 
   return (
     <ScreenShell>
-      <ScreenContextHeader label="PROFILO" onBack={() => navigation.goBack()} />
-      <Text style={styles.eyebrow}>DATI PERSONALI</Text>
-      <Text style={styles.title}>Modifica profilo</Text>
-      <Text style={styles.subtitle}>Le modifiche saranno salvate sul tuo account.</Text>
+      <ScreenContextHeader label={t('profileEdit.contextLabel')} onBack={() => navigation.goBack()} />
+      <Text style={styles.eyebrow}>{t('profileEdit.eyebrow')}</Text>
+      <Text style={styles.title}>{t('profileEdit.title')}</Text>
+      <Text style={styles.subtitle}>{t('profileEdit.subtitle')}</Text>
 
       <View style={styles.formCard}>
         <TextInput
-          label="Nome"
+          label={t('profileEdit.nameLabel')}
           mode="outlined"
           value={name}
           onChangeText={setName}
@@ -67,7 +76,7 @@ export const ProfileEditScreen: React.FC<Props> = ({ navigation }) => {
           style={styles.input}
         />
         <TextInput
-          label="Email"
+          label={t('profileEdit.emailLabel')}
           mode="outlined"
           value={email}
           onChangeText={setEmail}
@@ -79,14 +88,14 @@ export const ProfileEditScreen: React.FC<Props> = ({ navigation }) => {
           style={styles.input}
         />
         <ActionButton
-          title="Salva modifiche"
+          title={t('profileEdit.saveCta')}
           loading={isSaving}
-          loadingTitle="Salvataggio..."
+          loadingTitle={t('profileEdit.saving')}
           onPress={handleSave}
           style={styles.actionButton}
         />
         <ActionButton
-          title="Annulla"
+          title={t('common.cancel')}
           variant="secondary"
           disabled={isSaving}
           onPress={() => navigation.goBack()}
